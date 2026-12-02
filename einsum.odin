@@ -42,11 +42,11 @@ einsum_sizes :: proc(a, b, out: string, a_shape: [$NA]int, b_shape: [$NB]int) ->
     operands := [2]string{a, b}
     shapes := [2][]int{a_shape[:], b_shape[:]}
     for labels, k in operands {
-        assert(len(labels) == len(shapes[k]), "einsum: an operand needs one label per axis")
+        assert_bound(len(labels) == len(shapes[k]), "einsum: an operand needs one label per axis")
         for i in 0 ..< len(labels) {
             l := labels[i]
             assert(('a' <= l && l <= 'z') || ('A' <= l && l <= 'Z'), "einsum: labels are letters")
-            assert(sizes[l] < 0 || sizes[l] == shapes[k][i], "einsum: a label has two sizes")
+            assert_bound(sizes[l] < 0 || sizes[l] == shapes[k][i], "einsum: a label has two sizes")
             sizes[l] = shapes[k][i]
         }
     }
@@ -59,7 +59,7 @@ einsum_sizes :: proc(a, b, out: string, a_shape: [$NA]int, b_shape: [$NB]int) ->
 
 @(private)
 einsum_shape :: proc(out: string, sizes: [128]int, $M: int) -> [M]int {
-    assert(len(out) == M, "einsum: the output labels do not match the rank")
+    assert_bound(len(out) == M, "einsum: the output labels do not match the rank")
     shape: [M]int
     for &size, i in shape {
         size = sizes[out[i]]
@@ -324,7 +324,12 @@ beinsum_one :: proc(
 ) {
     a, _, out, conj_a, _ := parse_einsum(spec)
     sizes := einsum_sizes(a, "", out, A.shape, [0]int{})
-    assert(C.shape == einsum_shape(out, sizes, NC), "einsum: C has the wrong shape")
+    assertf_bound(
+        C.shape == einsum_shape(out, sizes, NC),
+        "einsum: C has the wrong shape: %v != %v",
+        C.shape,
+        einsum_shape(out, sizes, NC),
+    )
     one := T(1)
     einsum_loop(
         a,
@@ -352,7 +357,12 @@ beinsum_two :: proc(
 ) {
     a, b, out, conj_a, conj_b := parse_einsum(spec)
     sizes := einsum_sizes(a, b, out, A.shape, B.shape)
-    assert(C.shape == einsum_shape(out, sizes, NC), "einsum: C has the wrong shape")
+    assertf_bound(
+        C.shape == einsum_shape(out, sizes, NC),
+        "einsum: C has the wrong shape: %v != %v",
+        C.shape,
+        einsum_shape(out, sizes, NC),
+    )
     // empty operands go through the loop, which only scales C then
     if einsum_uses_gemm(a, b, out) && size_of_shape(A.shape) > 0 && size_of_shape(B.shape) > 0 {
         einsum_gemm(a, b, out, sizes, A, B, C, T(alpha), T(beta), conj_a, conj_b)

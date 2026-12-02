@@ -51,7 +51,12 @@ simpson :: proc(y: Tensor($T, 1), h: f64) -> T {
 
 // The integral of samples y at the increasing points x by the trapezoidal rule
 trapezoid :: proc(y: Tensor($T, 1), x: Tensor(f64, 1)) -> T {
-    assert(y.shape == x.shape, "trapezoid: y and x differ in length")
+    assertf_bound(
+        y.shape == x.shape,
+        "trapezoid: y and x differ in length %v != %v",
+        y.shape,
+        x.shape,
+    )
     total := T(0)
     for i in 1 ..< x.shape[0] {
         dx := atv(x, i) - atv(x, i - 1)

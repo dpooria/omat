@@ -41,13 +41,18 @@ ylm_index :: proc(l, m: int) -> int {
     return l * l + l + m
 }
 
-// Real spherical harmonics Y_lm(r / |r|) for l = 0 ..= lmax into out[ylm_index(l, m)], 
+// Real spherical harmonics Y_lm(r / |r|) for l = 0 ..= lmax into out[ylm_index(l, m)],
 // which needs (lmax + 1)^2 entries.
 // Orthonormal on the unit sphere, without the
 // Y_l0 is real Y_l^0, m > 0 goes as cos(m phi), m < 0 as sin(|m| phi)
 // so Y_1,-1, Y_10, Y_11 are sqrt(3 / 4pi) (y, z, x) / r. At r = 0 the direction is z.
 ylm_real_into :: proc(lmax: int, r: [3]f64, out: []f64) {
-    assert(lmax >= 0 && len(out) >= (lmax + 1) * (lmax + 1), "ylm_real: out too short")
+    assertf_bound(
+        lmax >= 0 && len(out) >= (lmax + 1) * (lmax + 1),
+        "ylm_real: out too short: lmax = %v, len(out) = %v",
+        lmax,
+        len(out),
+    )
     norm := math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z)
     ct, st := 1.0, 0.0 // cos and sin of theta
     cp, sp := 1.0, 0.0 // cos and sin of phi
@@ -91,8 +96,12 @@ ylm_real_into :: proc(lmax: int, r: [3]f64, out: []f64) {
 
 // Y_lm of every row of points (n, 3) as rows of a new (n, (lmax + 1)^2) table
 @(require_results)
-ylm_real :: proc(lmax: int, points: Tensor(f64, 2), allocator := context.allocator) -> Tensor(f64, 2) {
-    assert(points.shape[1] == 3, "ylm_real: points need 3 coordinates")
+ylm_real :: proc(
+    lmax: int,
+    points: Tensor(f64, 2),
+    allocator := context.allocator,
+) -> Tensor(f64, 2) {
+    assert_bound(points.shape[1] == 3, "ylm_real: points need 3 coordinates")
     res := zeros(f64, [2]int{points.shape[0], (lmax + 1) * (lmax + 1)}, allocator)
     width := res.shape[1]
     for i in 0 ..< points.shape[0] {
@@ -105,7 +114,12 @@ ylm_real :: proc(lmax: int, points: Tensor(f64, 2), allocator := context.allocat
 // Spherical Bessel functions j_0(x) ..= j_lmax(x) into out: upward recurrence from j_0 and j_1
 // where it is stable (x > lmax), the power series otherwise.
 sph_bessel_into :: proc(lmax: int, x: f64, out: []f64) {
-    assert(lmax >= 0 && len(out) > lmax, "sph_bessel: out too short")
+    assertf_bound(
+        lmax >= 0 && len(out) > lmax,
+        "sph_bessel: out too short: lmax=%v, len(out)=%v",
+        lmax,
+        len(out),
+    )
     if x > f64(lmax) && x > 0.5 {
         s, c := math.sin(x), math.cos(x)
         out[0] = s / x
@@ -138,7 +152,7 @@ sph_bessel_into :: proc(lmax: int, x: f64, out: []f64) {
 // j_l(x)
 sph_bessel :: proc(l: int, x: f64) -> f64 {
     buffer: [64]f64
-    assert(l < len(buffer), "sph_bessel: l too large")
+    assert_bound(0 <= l && l < len(buffer), "sph_bessel: l out of range")
     sph_bessel_into(l, x, buffer[:l + 1])
     return buffer[l]
 }
@@ -171,7 +185,7 @@ gaunt :: proc(l1, m1, l2, m2, l3, m3: int) -> f64 {
 }
 
 // f(q) = 4 pi sum_i weights[i] r[i]^2 j_l(q r[i]) f[i] for every q: the spherical Bessel
-// transform of a radial function, with weights from a radial quadrature 
+// transform of a radial function, with weights from a radial quadrature
 // e.g. simpson_weights times dr/di on a logarithmic grid
 @(require_results)
 bessel_transform :: proc(
@@ -179,7 +193,14 @@ bessel_transform :: proc(
     r, f, weights, q: Tensor(f64, 1),
     allocator := context.allocator,
 ) -> Tensor(f64, 1) {
-    assert(r.shape == f.shape && r.shape == weights.shape, "bessel_transform: radial shapes differ")
+    assertf_bound(
+        r.shape == f.shape && r.shape == weights.shape,
+        "bessel_transform: radial shapes differ %v != %v | %v != %v",
+        f.shape,
+        r.shape,
+        weights.shape,
+        r.shape,
+    )
     res := zeros(f64, q.shape, allocator)
     for iq in 0 ..< q.shape[0] {
         qv := atv(q, iq)

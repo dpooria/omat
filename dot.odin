@@ -42,7 +42,7 @@ blas_matrix :: proc(
 
 // x^T y, or x^H y with conjugate
 dot_vv :: proc(x: Tensor($T, 1), y: Tensor(T, 1), conjugate := false) -> T {
-    assert(x.shape == y.shape)
+    assertf_bound(x.shape == y.shape, "dot_vv: shape mismatch %v != %v", x.shape, y.shape)
     n := ob.blasint(x.shape[0])
     incx, incy := ob.blasint(x.strides[0]), ob.blasint(y.strides[0])
     if conjugate {
@@ -63,9 +63,31 @@ bdot_mv_alpha_beta :: proc(
 ) {
     switch trans {
     case .NoTrans, .ConjNoTrans:
-        assert(x.shape[0] == A.shape[1] && y.shape[0] == A.shape[0])
+        assertf_bound(
+            x.shape[0] == A.shape[1],
+            "bdot_mv: shape mismatch input (col) %v != %v",
+            x.shape[0],
+            A.shape[1],
+        )
+        assertf_bound(
+            y.shape[0] == A.shape[0],
+            "bdot_mv: shape mismatch output (row) %v != %v",
+            y.shape[0],
+            A.shape[0],
+        )
     case .Trans, .ConjTrans:
-        assert(x.shape[0] == A.shape[0] && y.shape[0] == A.shape[1])
+        assertf_bound(
+            x.shape[0] == A.shape[0],
+            "bdot_mv: shape mismatch input (row) %v != %v",
+            x.shape[0],
+            A.shape[0],
+        )
+        assertf_bound(
+            y.shape[0] == A.shape[1],
+            "bdot_mv: shape mismatch output (col) %v != %v",
+            y.shape[0],
+            A.shape[1],
+        )
     }
     lda, op, flipped := blas_matrix(A, real_op(T, trans))
     m, n := A.shape[0], A.shape[1]
@@ -196,19 +218,49 @@ bdot_mm_alpha_beta :: proc(
     K: ob.blasint
     switch transA {
     case .NoTrans, .ConjNoTrans:
-        assert(M == ob.blasint(A.shape[0]))
+        assertf_bound(
+            M == ob.blasint(A.shape[0]),
+            "bdot_mm: shape mismatch A (trans-row) %v != %v",
+            M,
+            A.shape[0],
+        )
         K = ob.blasint(A.shape[1])
     case .Trans, .ConjTrans:
-        assert(M == ob.blasint(A.shape[1]))
+        assertf_bound(
+            M == ob.blasint(A.shape[1]),
+            "bdot_mm: shape mismatch A (row-col) %v != %v",
+            M,
+            A.shape[1],
+        )
         K = ob.blasint(A.shape[0])
     }
     switch transB {
     case .NoTrans, .ConjNoTrans:
-        assert(N == ob.blasint(B.shape[1]))
-        assert(K == ob.blasint(B.shape[0]))
+        assertf_bound(
+            N == ob.blasint(B.shape[1]),
+            "bdot_mm: shape mismatch B (N-col) %v != %v",
+            N,
+            B.shape[1],
+        )
+        assertf_bound(
+            K == ob.blasint(B.shape[0]),
+            "bdot_mm: shape mismatch B (K-row) %v != %v",
+            K,
+            B.shape[0],
+        )
     case .Trans, .ConjTrans:
-        assert(N == ob.blasint(B.shape[0]))
-        assert(K == ob.blasint(B.shape[1]))
+        assertf_bound(
+            N == ob.blasint(B.shape[0]),
+            "bdot_mm: shape mismatch B (N-row) %v != %v",
+            N,
+            B.shape[0],
+        )
+        assertf_bound(
+            K == ob.blasint(B.shape[1]),
+            "bdot_mm: shape mismatch B (K-col) %v != %v",
+            K,
+            B.shape[1],
+        )
     }
     lda, opA, _ := blas_matrix(A, real_op(T, transA))
     ldb, opB, _ := blas_matrix(B, real_op(T, transB))

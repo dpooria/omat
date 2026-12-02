@@ -7,12 +7,25 @@ import "base:builtin"
 
 // the box lo ..< hi of t, e.g. view(A, {0, 2}, {n, 5}) for columns 2, 3, 4
 view :: proc(t: Tensor($T, $N), lo, hi: []int) -> Tensor(T, N) {
-    assert(len(lo) == N && len(hi) == N, "view: one bound per axis")
+    assertf_bound(
+        len(lo) == N && len(hi) == N,
+        "view: one bound per axis: (%v, %v, %v)",
+        len(lo),
+        len(hi),
+        N,
+    )
     res := t
     res.borrowed = true
     offset, span := 0, 1
     for d in 0 ..< N {
-        assert(0 <= lo[d] && lo[d] <= hi[d] && hi[d] <= t.shape[d], "view: box out of bounds")
+        assertf_bound(
+            0 <= lo[d] && lo[d] <= hi[d] && hi[d] <= t.shape[d],
+            "view: box out of bounds; axis %v: (%v, %v, %v)",
+            d,
+            lo[d],
+            hi[d],
+            t.shape[d],
+        )
         res.shape[d] = hi[d] - lo[d]
         offset += lo[d] * t.strides[d]
         span += (res.shape[d] - 1) * t.strides[d]
@@ -46,7 +59,12 @@ view_row :: proc(t: Tensor($T, $N), i: int) -> Tensor(T, N - 1) where N > 1 {
 
 // t[..., index, ...] along axis, one rank lower: view_axis(A, j, 1) is column j of a matrix
 view_axis :: proc(t: Tensor($T, $N), index: int, axis := 0) -> Tensor(T, N - 1) where N > 1 {
-    assert(0 <= axis && axis < N, "view_axis: bad axis")
+    assertf_bound(
+        0 <= axis && axis < N,
+        "view_axis: bad axis %v for %v-dimensional tensor",
+        axis,
+        N,
+    )
     // bring axis to the front, then take its row
     axes: [N]int
     axes[0] = axis
@@ -62,12 +80,12 @@ view_axis :: proc(t: Tensor($T, $N), index: int, axis := 0) -> Tensor(T, N - 1) 
 
 // Axis i of the result is axis axes[i] of t, without copying
 permute_view :: proc(t: Tensor($T, $N), axes: []int) -> Tensor(T, N) {
-    assert(len(axes) == N, "permute_view: one entry per axis")
+    assert_bound(len(axes) == N, "permute_view: one entry per axis")
     res := t
     res.borrowed = true
     seen: [N]bool
     for axis, i in axes {
-        assert(0 <= axis && axis < N && !seen[axis], "permute_view: axes must be a permutation")
+        assert_bound(0 <= axis && axis < N && !seen[axis], "permute_view: axes must be a permutation")
         seen[axis] = true
         res.shape[i] = t.shape[axis]
         res.strides[i] = t.strides[axis]
@@ -106,7 +124,10 @@ assert_contiguous :: proc(t: Tensor($T, $N), loc := #caller_location) {
 // for a vector (one right-hand side) its length, which needs unit stride
 leading_dimension :: proc(t: Tensor($T, $N)) -> int where N == 1 || N == 2 {
     when N == 1 {
-        assert(t.strides[0] == 1 || t.shape[0] <= 1, "leading_dimension: a vector needs unit stride")
+        assert(
+            t.strides[0] == 1 || t.shape[0] <= 1,
+            "leading_dimension: a vector needs unit stride",
+        )
         return builtin.max(t.shape[0], 1)
     } else {
         assert(t.strides[1] == 1 || t.shape[1] <= 1, "leading_dimension: columns must be adjacent")
@@ -149,12 +170,20 @@ concatenate :: proc(
     axis := 0,
     allocator := context.allocator,
 ) -> Tensor(T, N) {
-    assert(len(tensors) > 0 && 0 <= axis && axis < N, "concatenate: no tensors or bad axis")
+    assert(len(tensors) > 0, "concatenate: no tensors")
+    assert_bound(0 <= axis && axis < N, "concatenate: bad axis")
     shape := tensors[0].shape
     shape[axis] = 0
     for t in tensors {
         for d in 0 ..< N {
-            assert(d == axis || t.shape[d] == tensors[0].shape[d], "concatenate: shapes differ")
+            assertf_bound(
+                d == axis || t.shape[d] == tensors[0].shape[d],
+                "concatenate: shapes differ (%v, %v, %v, %v)",
+                d,
+                axis,
+                t.shape[d],
+                tensors[0].shape[d],
+            )
         }
         shape[axis] += t.shape[axis]
     }

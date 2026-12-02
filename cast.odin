@@ -16,7 +16,7 @@ tensor_as_matrix_1 :: proc(t: Tensor($T, 1), result: ^matrix[$NROWS, $NCOLS]T) {
 // cast a 2D tensor to a NROWSxNCOLS odin matrix;
 // data in result will be overwritten.
 tensor_as_matrix_2 :: proc(t: Tensor($T, 2), result: ^matrix[$NROWS, $NCOLS]T) {
-    assert(size_of_shape(t.shape) == NROWS * NCOLS)
+    assert_bound(size_of_shape(t.shape) == NROWS * NCOLS, "tensor_as_matrix: shape mismatch")
     // TODO: use a omat.loop or some pointer magic
     for i in 0 ..< NROWS {
         for j in 0 ..< NCOLS {
@@ -41,7 +41,7 @@ tensor_as_rmatrix_1 :: proc(t: Tensor($T, 1), result: ^#row_major matrix[$NROWS,
 // cast a 2D tensor to a NROWSxNCOLS row_major odin matrix;
 // data in result will be overwritten.
 tensor_as_rmatrix_2 :: proc(t: Tensor($T, 2), result: ^#row_major matrix[$NROWS, $NCOLS]T) {
-    assert(size_of_shape(t.shape) == NROWS * NCOLS)
+    assert_bound(size_of_shape(t.shape) == NROWS * NCOLS, "tensor_as_rmatrix: shape mismatch")
     for i in 0 ..< NROWS {
         for j in 0 ..< NCOLS {
             result[i, j] = atv(t, i, j)

@@ -147,9 +147,13 @@ fft_plan_buffers :: proc(
             out_shape[N - 1] = shape[N - 1] / 2 + 1
         }
     }
-    assert(
+    assertf_bound(
         input.shape == in_shape && output.shape == out_shape,
-        "fft_plan: tensor shapes do not match",
+        "fft_plan: tensor shapes do not match (%v, %v) != (%v, %v)",
+        input.shape,
+        output.shape,
+        in_shape,
+        out_shape,
     )
     assert(
         (rawptr(raw_data(input.data)) == rawptr(raw_data(output.data))) == (.In_Place in options),
@@ -231,13 +235,21 @@ fft_destroy :: proc(p: ^FFTPlan($N)) {
 
 // Direct execution on planned layouts, including views; C2R may overwrite input.
 fft_execute :: proc(p: FFTPlan($N), input: Tensor($A, N), output: Tensor($B, N)) {
-    assert(
+    assertf_bound(
         input.shape == p.in_shape && output.shape == p.out_shape,
-        "fft_execute: tensor shapes do not match the plan",
+        "fft_execute: tensor shapes do not match the plan (%v, %v) != (%v, %v)",
+        input.shape,
+        output.shape,
+        p.in_shape,
+        p.out_shape,
     )
-    assert(
+    assertf_bound(
         input.strides == p.in_strides && output.strides == p.out_strides,
-        "fft_execute: tensor strides do not match the plan",
+        "fft_execute: tensor strides do not match the plan (%v, %v) != (%v, %v)",
+        input.strides,
+        output.strides,
+        p.in_strides,
+        p.out_strides,
     )
     src, dst := raw_data(input.data), raw_data(output.data)
     assert(

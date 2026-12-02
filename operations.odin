@@ -16,7 +16,11 @@ import ob "openblas"
 
 // op(t) as a new contiguous tensor: Trans and ConjTrans transpose, ConjNoTrans conjugates
 @(require_results)
-transpose :: proc(t: Tensor($T, 2), op := ob.Transpose.Trans, allocator := context.allocator) -> Tensor(T, 2) {
+transpose :: proc(
+    t: Tensor($T, 2),
+    op := ob.Transpose.Trans,
+    allocator := context.allocator,
+) -> Tensor(T, 2) {
     transposed := op == .Trans || op == .ConjTrans
     conjugated := op == .ConjTrans || op == .ConjNoTrans
     shape := [2]int{t.shape[1], t.shape[0]} if transposed else t.shape
@@ -245,7 +249,12 @@ binary_value :: #force_inline proc(x, y: $T, $op: BinaryOp) -> T {
 
 // out = op(a) element by element; out may be a itself
 unary_into :: proc(out: Tensor($O, $N), a: Tensor($T, N), $op: UnaryOp) {
-    assert(out.shape == a.shape, "element-wise operation: shapes differ")
+    assertf_bound(
+        out.shape == a.shape,
+        "element-wise operation: shapes differ; %v != %v",
+        out.shape,
+        a.shape,
+    )
     l := plan_loop(a.shape, out.strides, a.strides)
     so, sa := loop_step(l, out.strides), loop_step(l, a.strides)
     if l.flat && so == 1 && sa == 1 {
@@ -265,7 +274,14 @@ unary_into :: proc(out: Tensor($O, $N), a: Tensor($T, N), $op: UnaryOp) {
 
 // out = a op b element by element; out may be a or b, and either may be a broadcast scalar
 binary_into :: proc(out, a, b: Tensor($T, $N), $op: BinaryOp) {
-    assert(out.shape == a.shape && a.shape == b.shape, "element-wise operation: shapes differ")
+    assertf_bound(
+        out.shape == a.shape && a.shape == b.shape,
+        "element-wise operation: shapes differ %v != %v | %v != %v",
+        out.shape,
+        a.shape,
+        b.shape,
+        a.shape,
+    )
     l := plan_loop(a.shape, out.strides, a.strides, b.strides)
     so, sa, sb := loop_step(l, out.strides), loop_step(l, a.strides), loop_step(l, b.strides)
     if l.flat && so == 1 {
@@ -302,7 +318,12 @@ binary_into :: proc(out, a, b: Tensor($T, $N), $op: BinaryOp) {
 
 // op(t) into a new tensor of element type O
 @(require_results)
-unary :: proc($O: typeid, t: Tensor($T, $N), $op: UnaryOp, allocator := context.allocator) -> Tensor(O, N) {
+unary :: proc(
+    $O: typeid,
+    t: Tensor($T, $N),
+    $op: UnaryOp,
+    allocator := context.allocator,
+) -> Tensor(O, N) {
     res := zeros(O, t.shape, allocator)
     unary_into(res, t, op)
     return res
@@ -310,7 +331,11 @@ unary :: proc($O: typeid, t: Tensor($T, $N), $op: UnaryOp, allocator := context.
 
 // a op b into a new tensor, allocated with allocator
 @(require_results)
-binary :: proc(a, b: Tensor($T, $N), $op: BinaryOp, allocator := context.allocator) -> Tensor(T, N) {
+binary :: proc(
+    a, b: Tensor($T, $N),
+    $op: BinaryOp,
+    allocator := context.allocator,
+) -> Tensor(T, N) {
     res := zeros(T, a.shape, allocator)
     binary_into(res, a, b, op)
     return res
@@ -329,7 +354,10 @@ ineg :: proc(t: ^Tensor($T, $N)) {
 
 // |t|, real for complex tensors
 @(require_results)
-abs :: proc(t: Tensor($T, $N), allocator := context.allocator) -> Tensor(intrinsics.type_elem_type(T), N) {
+abs :: proc(
+    t: Tensor($T, $N),
+    allocator := context.allocator,
+) -> Tensor(intrinsics.type_elem_type(T), N) {
     return unary(intrinsics.type_elem_type(T), t, .Abs, allocator)
 }
 
@@ -339,7 +367,10 @@ iabs :: proc(t: ^Tensor($T, $N)) where !intrinsics.type_is_complex(T) {
 
 // |t|^2 element by element, real for complex tensors: densities from wave functions
 @(require_results)
-abs2 :: proc(t: Tensor($T, $N), allocator := context.allocator) -> Tensor(intrinsics.type_elem_type(T), N) {
+abs2 :: proc(
+    t: Tensor($T, $N),
+    allocator := context.allocator,
+) -> Tensor(intrinsics.type_elem_type(T), N) {
     return unary(intrinsics.type_elem_type(T), t, .Abs2, allocator)
 }
 
@@ -360,12 +391,18 @@ expi :: proc {
 }
 
 @(require_results)
-erf :: proc(t: Tensor($T, $N), allocator := context.allocator) -> Tensor(T, N) where intrinsics.type_is_float(T) {
+erf :: proc(
+    t: Tensor($T, $N),
+    allocator := context.allocator,
+) -> Tensor(T, N) where intrinsics.type_is_float(T) {
     return unary(T, t, .Erf, allocator)
 }
 
 @(require_results)
-erfc :: proc(t: Tensor($T, $N), allocator := context.allocator) -> Tensor(T, N) where intrinsics.type_is_float(T) {
+erfc :: proc(
+    t: Tensor($T, $N),
+    allocator := context.allocator,
+) -> Tensor(T, N) where intrinsics.type_is_float(T) {
     return unary(T, t, .Erfc, allocator)
 }
 
@@ -563,7 +600,11 @@ multiply_tensors :: proc(a, b: Tensor($T, $N), allocator := context.allocator) -
 }
 
 @(require_results)
-multiply_scalar :: proc(t: Tensor($T, $N), alpha: T, allocator := context.allocator) -> Tensor(T, N) {
+multiply_scalar :: proc(
+    t: Tensor($T, $N),
+    alpha: T,
+    allocator := context.allocator,
+) -> Tensor(T, N) {
     alpha := alpha
     return binary(t, broadcast(&alpha, t.shape), .Multiply, allocator)
 }
@@ -613,7 +654,11 @@ subtract_tensors :: proc(a, b: Tensor($T, $N), allocator := context.allocator) -
 }
 
 @(require_results)
-subtract_scalar :: proc(t: Tensor($T, $N), alpha: T, allocator := context.allocator) -> Tensor(T, N) {
+subtract_scalar :: proc(
+    t: Tensor($T, $N),
+    alpha: T,
+    allocator := context.allocator,
+) -> Tensor(T, N) {
     alpha := alpha
     return binary(t, broadcast(&alpha, t.shape), .Subtract, allocator)
 }
@@ -641,7 +686,11 @@ divide_tensors :: proc(a, b: Tensor($T, $N), allocator := context.allocator) -> 
 }
 
 @(require_results)
-divide_scalar :: proc(t: Tensor($T, $N), alpha: T, allocator := context.allocator) -> Tensor(T, N) {
+divide_scalar :: proc(
+    t: Tensor($T, $N),
+    alpha: T,
+    allocator := context.allocator,
+) -> Tensor(T, N) {
     alpha := alpha
     return binary(t, broadcast(&alpha, t.shape), .Divide, allocator)
 }
@@ -790,7 +839,7 @@ ipow :: proc {
 
 // y = alpha x + beta y in one pass, e.g. residuals r = H psi - e S psi; any strides
 iaxpby :: proc(y: ^Tensor($T, $N), alpha: T, x: Tensor(T, N), beta: T) {
-    assert(y.shape == x.shape, "axpby: shapes differ")
+    assertf_bound(y.shape == x.shape, "axpby: shapes differ: %v(y), %v(x)", y.shape, x.shape)
     l := plan_loop(y.shape, y.strides, x.strides)
     sy, sx := loop_step(l, y.strides), loop_step(l, x.strides)
     if l.flat && sy == 1 && sx == 1 {
@@ -827,7 +876,11 @@ iclip :: proc(t: ^Tensor($T, $N), lo, hi: T) where !intrinsics.type_is_complex(T
 }
 
 @(require_results)
-clip :: proc(t: Tensor($T, $N), lo, hi: T, allocator := context.allocator) -> Tensor(T, N) where !intrinsics.type_is_complex(T) {
+clip :: proc(
+    t: Tensor($T, $N),
+    lo, hi: T,
+    allocator := context.allocator,
+) -> Tensor(T, N) where !intrinsics.type_is_complex(T) {
     res := tensor_copy(t, allocator)
     iclip(&res, lo, hi)
     return res

@@ -101,7 +101,13 @@ broadcast_to :: proc(t: Tensor($T, $M), shape: [$N]int) -> Tensor(T, N) where M 
         if s < 0 || t.shape[s] == 1 {
             continue // stride 0: repeated
         }
-        assert(t.shape[s] == shape[d], "broadcast_to: shapes do not line up")
+        assertf_bound(
+            t.shape[s] == shape[d],
+            "broadcast_to: shapes do not line up; axis %v: %v != %v",
+            s,
+            t.shape[s],
+            shape[d],
+        )
         res.strides[d] = t.strides[s]
     }
     return res

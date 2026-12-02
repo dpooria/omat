@@ -120,9 +120,14 @@ idot_triangular :: proc(
     uplo := ob.UpLo.Lower,
 ) where M == 1 ||
     M == 2 {
-    assert(is_square(A), "dot_triangular: A must be square")
+    assert_bound(is_square(A), "dot_triangular: A must be square")
     n := A.shape[0]
-    assert(B.shape[M - 1] == n, "dot_triangular: rows of B must have the length of A")
+    assertf_bound(
+        B.shape[M - 1] == n,
+        "dot_triangular: rows of B must have the length of A. %v != %v",
+        B.shape[M - 1],
+        n,
+    )
     nrhs := ob.blasint(1 when M == 1 else B.shape[0])
     // as rows: b^T A^T
     ob.trmm(
@@ -198,9 +203,14 @@ isolve :: proc(
     kind := MatrixKind.General,
 ) -> LinalgError where M == 1 ||
     M == 2 {
-    assert(is_square(A^), "solve: A must be square")
+    assert_bound(is_square(A^), "solve: A must be square")
     n := A.shape[0]
-    assert(B.shape[M - 1] == n, "solve: rows of B must have the length of A")
+    assertf_bound(
+        B.shape[M - 1] == n,
+        "solve: expected B's last dimension to be %v, got %v",
+        n,
+        B.shape[M - 1],
+    )
 
     factored, err := try_cholesky(A, kind)
     if err != nil {
@@ -246,7 +256,7 @@ solve :: proc(
 
 // Replaces A with its inverse. Prefer solve when the inverse is only multiplied with vectors.
 iinv :: proc(A: ^Tensor($T, 2), kind := MatrixKind.General) -> LinalgError {
-    assert(is_square(A^), "inv: A must be square")
+    assert_bound(is_square(A^), "inv: A must be square")
     n := A.shape[0]
     N, lda := ob.blasint(n), ob.blasint(leading_dimension(A^))
     a := raw_data(A.data)
@@ -288,7 +298,7 @@ inv :: proc(
 
 // Replaces a Hermitian positive definite A with the lower triangular L of A = L L^H.
 icholesky :: proc(A: ^Tensor($T, 2)) -> LinalgError {
-    assert(is_square(A^), "cholesky: A must be square")
+    assert_bound(is_square(A^), "cholesky: A must be square")
     N, lda := ob.blasint(A.shape[0]), ob.blasint(leading_dimension(A^))
     // LAPACK sees conj(A) and factors it as U^H U; U read row-major is L
     info := ob.potrf(.ColMajor, .Upper, N, raw_data(A.data), lda)
@@ -308,9 +318,14 @@ cholesky :: proc(A: Tensor($T, 2), allocator := context.allocator) -> (Tensor(T,
 // Solves A x = b for b a vector or for every row of B, with L from cholesky(A); x replaces b.
 // Only the lower triangle of L is read.
 icho_solve :: proc(L: Tensor($T, 2), B: ^Tensor(T, $M)) where M == 1 || M == 2 {
-    assert(is_square(L), "cho_solve: L must be square")
+    assert_bound(is_square(L), "cho_solve: L must be square")
     n := L.shape[0]
-    assert(B.shape[M - 1] == n, "cho_solve: rows of B must have the length of L")
+    assertf_bound(
+        B.shape[M - 1] == n,
+        "cho_solve: rows of B must have the length of L; %v != %v",
+        B.shape[M - 1],
+        n,
+    )
     N := ob.blasint(n)
     nrhs := ob.blasint(1 when M == 1 else B.shape[0])
     // LAPACK sees conj(A) = U^H U with U = L^T, so it solves for conj(x)
@@ -341,9 +356,14 @@ isolve_triangular :: proc(
     uplo := ob.UpLo.Lower,
 ) where M == 1 ||
     M == 2 {
-    assert(is_square(A), "solve_triangular: A must be square")
+    assert_bound(is_square(A), "solve_triangular: A must be square")
     n := A.shape[0]
-    assert(B.shape[M - 1] == n, "solve_triangular: rows of B must have the length of A")
+    assertf_bound(
+        B.shape[M - 1] == n,
+        "solve_triangular: rows of B must have the length of A; %v != %v",
+        B.shape[M - 1],
+        n,
+    )
     nrhs := ob.blasint(1 when M == 1 else B.shape[0])
     // as rows: x^T = b^T A^-T
     ob.trsm(
@@ -386,10 +406,16 @@ ieigh_standard :: proc(
     V: ^Tensor(T, 2),
     first := 0,
 ) -> LinalgError {
-    assert(is_square(A^), "eigh: A must be square")
+    assert_bound(is_square(A^), "eigh: A must be square")
     n, k := A.shape[0], w.shape[0]
-    assert(0 <= first && first + k <= n, "eigh: eigenpairs out of range")
-    assert(V == nil || V.shape == {k, n}, "eigh: V must have shape (len(w), n)")
+    assertf_bound(
+        0 <= first && first + k <= n,
+        "eigh: eigenpairs out of range; %v < 0 | %v > %v",
+        first,
+        first + k,
+        n,
+    )
+    assert_bound(V == nil || V.shape == {k, n}, "eigh: V must have shape (len(w), n)")
     if k == 0 {
         return .None
     }
@@ -442,7 +468,7 @@ ieigh_generalized :: proc(
     V: ^Tensor(T, 2),
     first := 0,
 ) -> LinalgError {
-    assert(is_square(A^) && B.shape == A.shape, "eigh: A and B must be square of the same shape")
+    assert_bound(is_square(A^) && B.shape == A.shape, "eigh: A and B must be square of the same shape")
     N := ob.blasint(A.shape[0])
     lda, ldb := ob.blasint(leading_dimension(A^)), ob.blasint(leading_dimension(B^))
     b := raw_data(B.data)
@@ -575,7 +601,12 @@ from_eigh :: proc(
 ) -> Tensor(T, 2) where R == intrinsics.type_elem_type(T) ||
     R == T {
     k, n := V.shape[0], V.shape[1]
-    assert(w.shape[0] == k, "from_eigh: w must have one entry per row of V")
+    assertf_bound(
+        w.shape[0] == k,
+        "from_eigh: w must have one entry per row of V; %v != %v",
+        w.shape[0],
+        k,
+    )
     // Y = diag(w) conj(V)
     Y := conjugate(V)
     defer tensor_destroy(&Y)
@@ -618,10 +649,15 @@ ieig :: proc(
 ) -> LinalgError where (T == C && intrinsics.type_is_complex(C)) ||
     (T == f32 && C == complex64) ||
     (T == f64 && C == complex128) {
-    assert(is_square(A^), "eig: A must be square")
+    assert_bound(is_square(A^), "eig: A must be square")
     n := A.shape[0]
-    assert(w.shape[0] == n, "eig: w must have length n")
-    assert(V == nil || V.shape == A.shape, "eig: V must have the shape of A")
+    assertf_bound(w.shape[0] == n, "eig: w must have length n; %v != %v", w.shape[0], n)
+    assertf_bound(
+        V == nil || V.shape == A.shape,
+        "eig: V must have the shape of A; %v(V) != %v(A)",
+        V.shape,
+        A.shape,
+    )
     job := ob.JobZ.Vectors if V != nil else .NoVectors
     a, N, lda := raw_data(A.data), ob.blasint(n), ob.blasint(leading_dimension(A^))
 
@@ -804,7 +840,7 @@ isvd :: proc(
     assert_contiguous(s^) // gesdd writes it
     m, n := A.shape[0], A.shape[1]
     k := builtin.min(m, n)
-    assert(s.shape[0] == k, "svd: s must have length min(m, n)")
+    assertf_bound(s.shape[0] == k, "svd: s must have length min(m, n); %v != %v", s.shape[0], k)
     assert((U == nil) == (Vh == nil), "svd: pass both U and Vh or neither")
 
     job := ob.JobSVD.None
@@ -812,7 +848,14 @@ isvd :: proc(
     ldu, ldvt := n, 1
     if U != nil {
         full := U.shape == {m, m} && Vh.shape == {n, n}
-        assert(full || (U.shape == {m, k} && Vh.shape == {k, n}), "svd: bad U or Vh shape")
+        assertf_bound(
+            full || (U.shape == {m, k} && Vh.shape == {k, n}),
+            "svd: bad U or Vh shape %v(U) != %v || %v(Vh) != %v",
+            U.shape,
+            [2]int{m, k},
+            Vh.shape,
+            [2]int{k, n},
+        )
         job = .All if full else .Economy
         u, vt = raw_data(Vh.data), raw_data(U.data)
         ldu, ldvt = leading_dimension(Vh^), leading_dimension(U^)
@@ -879,8 +922,19 @@ svdvals :: proc(
 // C[i, j] = <a_i|b_j> = sum_g conj(a[i, g]) b[j, g] for the rows of A and B, into C
 // herk does it when A and B are the same tensor.
 bbraket :: proc(A, B: Tensor($T, 2), C: ^Tensor(T, 2)) {
-    assert(A.shape[1] == B.shape[1], "braket: rows of A and B differ in length")
-    assert(C.shape == {A.shape[0], B.shape[0]}, "braket: C must have shape (rows of A, rows of B)")
+    assertf_bound(
+        A.shape[1] == B.shape[1],
+        "braket: rows of A and B differ in length %v(A) != %v(B)",
+        A.shape[1],
+        B.shape[1],
+    )
+    assertf_bound(
+        C.shape == {A.shape[0], B.shape[0]},
+        "braket: C must have shape (rows of A, rows of B); %v(C) != {%v(A), %v(B)}",
+        C.shape,
+        A.shape[0],
+        B.shape[0],
+    )
     same := raw_data(A.data) == raw_data(B.data) && A.shape == B.shape && A.strides == B.strides
     if same {
         // <a_i|a_j> = conj((A A^H)[i, j])
@@ -903,7 +957,12 @@ braket :: proc(A, B: Tensor($T, 2), allocator := context.allocator) -> Tensor(T,
 // Pass psi twice for S = 1 (then it is a Cholesky QR).
 // Rows keep the Gram-Schmidt order. Not_Positive_Definite when the rows are linearly dependent.
 iorthonormalize_overlap :: proc(psi, Spsi: ^Tensor($T, 2)) -> LinalgError {
-    assert(psi.shape == Spsi.shape, "orthonormalize_overlap: psi and S psi differ in shape")
+    assertf_bound(
+        psi.shape == Spsi.shape,
+        "orthonormalize_overlap: psi and S psi differ in shape; %v != %v",
+        psi.shape,
+        Spsi.shape,
+    )
     k := psi.shape[0]
     // M = psi (S psi)^H = conj(O) with O the overlap matrix; with M = L L^H, L^-1 psi is orthonormal
     M := zeros(T, [2]int{k, k})
@@ -943,7 +1002,12 @@ iorthonormalize_overlap :: proc(psi, Spsi: ^Tensor($T, 2)) -> LinalgError {
 // i combines only rows 0 ..< i + 1, as in Gram-Schmidt but with Householder stability.
 iorthonormalize :: proc(psi: ^Tensor($T, 2)) {
     nrows, ncols := psi.shape[0], psi.shape[1]
-    assert(nrows <= ncols, "orthonormalize: more rows than their length")
+    assertf_bound(
+        nrows <= ncols,
+        "orthonormalize: more rows than their length; %v > %v",
+        nrows,
+        ncols,
+    )
     tau := make([]T, nrows)
     defer delete(tau)
 
@@ -982,7 +1046,12 @@ lstsq :: proc(
     M == 2 {
     R :: intrinsics.type_elem_type(T)
     m, n := A.shape[0], A.shape[1]
-    assert(B.shape[M - 1] == m, "lstsq: rows of B must have the length of the rows of A")
+    assertf_bound(
+        B.shape[M - 1] == m,
+        "lstsq: rows of B must have the length of the rows of A; %v != %v",
+        B.shape[M - 1],
+        m,
+    )
     nrhs := 1 when M == 1 else B.shape[0]
     rcond := rcond
     if rcond < 0 {
@@ -1076,7 +1145,7 @@ pinv :: proc(
 @(require_results)
 slogdet :: proc(A: Tensor($T, 2)) -> (sign: T, logabsdet: intrinsics.type_elem_type(T)) {
     R :: intrinsics.type_elem_type(T)
-    assert(is_square(A), "slogdet: A must be square")
+    assert_bound(is_square(A), "slogdet: A must be square")
     n := A.shape[0]
     N := ob.blasint(n)
     lu := tensor_copy(A)
@@ -1132,7 +1201,7 @@ norm :: proc(t: Tensor($T, $N)) -> intrinsics.type_elem_type(T) {
 }
 
 trace :: proc(A: Tensor($T, 2)) -> T {
-    assert(is_square(A), "trace: A must be square")
+    assert_bound(is_square(A), "trace: A must be square")
     n := A.shape[0]
     tr: T
     for i in 0 ..< n {

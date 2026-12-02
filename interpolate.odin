@@ -17,7 +17,13 @@ spline_make :: proc(
     allocator := context.allocator,
 ) -> Spline {
     n := x.shape[0]
-    assert(n >= 2 && y.shape[0] == n, "spline: need matching x and y of at least 2 points")
+    assertf_bound(
+        n >= 2 && y.shape[0] == n,
+        "spline: need matching x and y of at least 2 points. %v < 2 | %v != %v",
+        n,
+        y.shape[0],
+        n,
+    )
     s := Spline {
         allocator = allocator,
         x         = make([]f64, n, allocator),

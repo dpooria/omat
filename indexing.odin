@@ -1,7 +1,7 @@
 package omat
 
 unravel_index_col_major :: proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
-    assert(idx < size_of_shape(shape))
+    assert_bound(0 <= idx && idx < size_of_shape(shape), "unravel_index: size out of bound")
     idx := idx
     for s, d in shape {
         indices[d] = idx % s
@@ -11,7 +11,7 @@ unravel_index_col_major :: proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
 }
 
 unravel_index :: proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
-    assert(idx < size_of_shape(shape))
+    assert_bound(0 <= idx && idx < size_of_shape(shape), "unravel_index: size out of bound")
     idx := idx
 
     for dim := N - 1; dim >= 0; dim -= 1 {
@@ -23,9 +23,9 @@ unravel_index :: proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
 }
 
 ravel_multi_index_slice :: proc(indices: []int, shape: [$N]int) -> (idx: int) {
-    assert(len(indices) == N)
+    assert_bound(len(indices) == N, "ravel_multi_index: not enough indices")
     for i in 0 ..< N {
-        assert(indices[i] < shape[i])
+        assert_bound(0 <= indices[i] && indices[i] < shape[i], "ravel_multi_index: index out of bound")
         idx = idx * shape[i] + indices[i]
     }
     return idx
@@ -33,7 +33,13 @@ ravel_multi_index_slice :: proc(indices: []int, shape: [$N]int) -> (idx: int) {
 
 ravel_multi_index_arr :: proc(indices: [$N]int, shape: [N]int) -> (idx: int) {
     for i in 0 ..< N {
-        assert(indices[i] < shape[i])
+        assertf_bound(
+            0 <= indices[i] && indices[i] < shape[i],
+            "ravel_multi_index: index out of range. axis %v: %v not in [0, %v)",
+            i,
+            indices[i],
+            shape[i],
+        )
         idx = idx * shape[i] + indices[i]
     }
     return idx
@@ -46,13 +52,20 @@ ravel_multi_index :: proc {
 
 at_indices_arr :: proc(t: Tensor($T, $N), indices: [N]int) -> ^T {
     for i, d in indices {
-        assert(0 <= i && i < t.shape[d], "at: index out of range")
+        assertf_bound(
+            0 <= i && i < t.shape[d],
+            "at: index out of range. axis %v: %v < 0 || %v >= %v",
+            d,
+            i,
+            i,
+            t.shape[d],
+        )
     }
     return &t.data[offset_of_index(indices, t.strides)]
 }
 
 at_indices_int :: proc(t: Tensor($T, $N), indices: ..int) -> ^T {
-    assert(len(indices) == N, "at: one index per axis")
+    assert_bound(len(indices) == N, "at: one index per axis")
     index: [N]int
     copy(index[:], indices)
     return at_indices_arr(t, index)
@@ -95,7 +108,7 @@ reshape :: proc(
     shape: [$M]int,
     allocator := context.allocator,
 ) -> Tensor(T, M) {
-    assert(size_of_shape(shape) == size_of_shape(t.shape), "reshape: sizes differ")
+    assert_bound(size_of_shape(shape) == size_of_shape(t.shape), "reshape: sizes differ")
     res := zeros(T, shape, allocator)
     // res's memory seen in t's shape, so one strided pass copies in row-major order
     as_t := Tensor(T, N) {
@@ -111,7 +124,7 @@ reshape :: proc(
 // The same tensor under a new shape, sharing the data and its ownership: destroy one of the two.
 // Needs contiguous data; reshape copies any view.
 ireshape :: proc(t: Tensor($T, $N), shape: [$M]int) -> Tensor(T, M) {
-    assert(size_of_shape(shape) == size_of_shape(t.shape), "ireshape: sizes differ")
+    assert_bound(size_of_shape(shape) == size_of_shape(t.shape), "ireshape: sizes differ")
     assert_contiguous(t)
     return Tensor(T, M) {
         allocator = t.allocator,
@@ -132,7 +145,7 @@ grid_offset :: #force_inline proc(grid: Tensor($T, $N), flat: int, contiguous: b
 
 // dst[i] = src[index[i]]
 gather_into :: proc(dst: Tensor($T, 1), src: Tensor(T, $N), index: []int) {
-    assert(dst.shape[0] == len(index), "gather: one index per dst")
+    assert_bound(dst.shape[0] == len(index), "gather: one index per dst")
     contiguous := is_contiguous(src)
     step := dst.strides[0]
     for flat, g in index {
@@ -149,7 +162,7 @@ gather :: proc(src: Tensor($T, $N), index: []int, allocator := context.allocator
 
 // dst[index[g]] = src[g], other elements untouched (zero the dst first for a fresh transform)
 scatter :: proc(dst: ^Tensor($T, $N), src: Tensor(T, 1), index: []int) {
-    assert(src.shape[0] == len(index), "scatter: one index per src")
+    assert_bound(src.shape[0] == len(index), "scatter: one index per src")
     contiguous := is_contiguous(dst^)
     step := src.strides[0]
     for flat, g in index {
@@ -159,7 +172,7 @@ scatter :: proc(dst: ^Tensor($T, $N), src: Tensor(T, 1), index: []int) {
 
 // dst[index[g]] += src[g]; repeated indices accumulate
 scatter_add :: proc(dst: ^Tensor($T, $N), src: Tensor(T, 1), index: []int) {
-    assert(src.shape[0] == len(index), "scatter_add: one index per src")
+    assert_bound(src.shape[0] == len(index), "scatter_add: one index per src")
     contiguous := is_contiguous(dst^)
     step := src.strides[0]
     for flat, g in index {

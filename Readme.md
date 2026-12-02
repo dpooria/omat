@@ -55,9 +55,9 @@ See the [examples directory](examples/) for more.
   given buffer (`bdot`, `beinsum`, `bbraket`). `*_into` kernels write into any output view.
 - **Types pick the routine**: `f32`, `f64`, `complex64`, `complex128` go to the matching
   s/d/c/z BLAS and LAPACK functions (`openblas/generic.odin`).
-- **Errors**: shape mistakes are assertions; data-dependent failures return `LinalgError`
-  (`Singular`, `Not_Positive_Definite`, `No_Convergence`). Allocating procedures return their
-  outputs even with an error.
+- **Errors**: shape mistakes are assertions which can be disabled by `-define:OMAT_DISABLE_BOUNDS_CHECKING=true`;
+  data-dependent failures return `LinalgError` (`Singular`, `Not_Positive_Definite`, `No_Convergence`).
+  Allocating procedures return their outputs even with an error.
 
 ## API overview
 
@@ -107,6 +107,7 @@ Build flags:
 - `-define:OMAT_POCKETFFT_NO_MULTITHREADING=true` is required when building the PocketFFT wrapper without threading;
  see the configuration examples for compiler flags.
 - `-define:OMAT_BLAS_ILP64=true` selects 64-bit BLAS integers and requires matching ILP64 BLAS and LAPACKE libraries.
+* `-define:OMAT_DISABLE_BOUNDS_CHECKING=true` disables omat’s shape and index assertions (enabled by default).
 
 See the [configuration examples](examples/config.sh) for library paths, threading options, and alternative libraries, including Netlib, AMD AOCL, and Intel oneMKL.
 

@@ -86,7 +86,7 @@ tensor_from_data :: proc(
     for dimension in shape {
         size *= dimension
     }
-    assert(len(data) == size)
+    assert_bound(len(data) == size, "tensor_from_data: size mismatch")
     return Tensor(T, N) {
         allocator = allocator,
         data = data,
@@ -106,12 +106,15 @@ tensor_complex64_from_parts_slice :: proc(
 ) -> Tensor(complex64, N) {
 
     N_real := len(real_data)
-    assert(N_real == len(imag_data))
-    size: int = 1
-    for dimension in shape {
-        size *= dimension
-    }
-    assert(N_real == size)
+    assertf_bound(
+        N_real == len(imag_data),
+        "real and complex components size mismatch: %v != %v",
+        N_real,
+        len(imag_data),
+    )
+
+    size := size_of_shape(shape)
+    assertf_bound(N_real == size, "size of shape doesn't match: %v != %v", N_real, size)
 
     res, ok := tensor_create(complex64, shape, allocator)
     assert(ok)
@@ -140,12 +143,19 @@ tensor_complex128_from_parts_slice :: proc(
 ) -> Tensor(complex128, N) {
 
     N_real := len(real_data)
-    assert(N_real == len(imag_data))
-    size: int = 1
-    for dimension in shape {
-        size *= dimension
-    }
-    assert(N_real == size)
+    assertf_bound(
+        N_real == len(imag_data),
+        "complex and real components size mismatch %v != %v",
+        N_real,
+        len(imag_data),
+    )
+    size := size_of_shape(shape)
+    assertf_bound(
+        N_real == size,
+        "size of data does not match with size of shape: %v != %v",
+        N_real,
+        size,
+    )
 
     res, ok := tensor_create(complex128, shape, allocator)
     assert(ok)
@@ -167,7 +177,13 @@ tensor_complex128_from_parts_tensor :: proc(
 
 // out = complex(re, im) element by element, for tensors and views of one shape
 complex_into :: proc(out: Tensor($C, $N), re, im: Tensor($R, N)) {
-    assert(out.shape == re.shape && re.shape == im.shape, "complex_into: shapes differ")
+    assertf_bound(
+        out.shape == re.shape && re.shape == im.shape,
+        "complex_into: shapes differ (%v, %v, %v)",
+        out.shape,
+        re.shape,
+        im.shape,
+    )
     l := plan_loop(re.shape, out.strides, re.strides, im.strides)
     so, sr, si := loop_step(l, out.strides), loop_step(l, re.strides), loop_step(l, im.strides)
     for r in 0 ..< l.rows {

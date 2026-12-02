@@ -137,7 +137,7 @@ reduce_axis :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, N - 1) where N >
     1 {
-    assert(0 <= axis && axis < N, "reduce_axis: bad axis")
+    assertf_bound(0 <= axis && axis < N, "reduce_axis: bad axis %v", axis)
     // move axis last, then every row of the loop is one output element, in row-major order
     axes: [N]int
     next := 0
@@ -237,7 +237,7 @@ mean_axis :: proc(
 
 // |a - b| <= atol + rtol |b| for every element, as numpy's allclose (tensor-tensor)
 allclose_tt :: proc(a, b: Tensor($T, $N), rtol := 1e-5, atol := 1e-8) -> bool {
-    assert(a.shape == b.shape, "allclose: shapes differ")
+    assertf_bound(a.shape == b.shape, "allclose: shapes differ %v != %v", a.shape, b.shape)
     l := plan_loop(a.shape, a.strides, b.strides)
     sa, sb := loop_step(l, a.strides), loop_step(l, b.strides)
     for r in 0 ..< l.rows {
@@ -254,7 +254,12 @@ allclose_tt :: proc(a, b: Tensor($T, $N), rtol := 1e-5, atol := 1e-8) -> bool {
 
 // |a - b| <= atol + rtol |b| for every element, as numpy's allclose (tensor-slice)
 allclose_ts :: proc(a: Tensor($T, $N), b: []T, rtol := 1e-5, atol := 1e-8) -> bool {
-    assert(size_of_shape(a.shape) == len(b), "allclose: size mismatch")
+    assertf_bound(
+        size_of_shape(a.shape) == len(b),
+        "allclose: size mismatch %v != %v",
+        size_of_shape(a.shape),
+        len(b),
+    )
     return allclose_tt(a, tensor_from_data(a.shape, b), rtol, atol)
 }
 
