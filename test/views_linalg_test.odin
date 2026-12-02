@@ -59,7 +59,7 @@ views_in_place_lapack :: proc(t: ^testing.T) {
     testing.expect_value(t, om.icholesky(&Lv), om.LinalgError.None)
     LLh := om.dot(Lv, Lv, transB = ob.Transpose.ConjTrans)
     defer om.tensor_destroy(&LLh)
-    testing.expect(t, max_diff(LLh, H) < 1e-10)
+    testing.expect(t, om.allclose(LLh, H, rtol = 0, atol = 1e-10))
 
     // factor solves with a Cholesky factor held in a view
     pc, Cv := embedded(B)
@@ -74,7 +74,7 @@ views_in_place_lapack :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&pt)
     om.idot_triangular(Lv, &Tv)
     om.isolve_triangular(Lv, &Tv)
-    testing.expect(t, max_diff(Tv, B) < 1e-10)
+    testing.expect(t, om.allclose(Tv, B, rtol = 0, atol = 1e-10))
 
     // a strided right-hand side: solve works on a contiguous copy of it
     pr := om.zeros(complex128, [2]int{n, 2})
@@ -168,7 +168,7 @@ views_eigen_and_svd_outputs :: proc(t: ^testing.T) {
     }
     R := om.dot(US, Vh)
     defer om.tensor_destroy(&R)
-    testing.expect(t, max_diff(R, M) < 1e-12)
+    testing.expect(t, om.allclose(R, M, rtol = 0, atol = 1e-12))
 
     // orthonormalizing a block of rows in place
     psi := om.randn(complex128, [2]int{3, 8})
@@ -223,7 +223,7 @@ views_read_only_linalg :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&pv)
     R := om.from_eigh(w, Vv)
     defer om.tensor_destroy(&R)
-    testing.expect(t, max_diff(R, H) < 1e-10)
+    testing.expect(t, om.allclose(R, H, rtol = 0, atol = 1e-10))
     ph, Hv := embedded(H)
     defer om.tensor_destroy(&ph)
     testing.expect(t, abs(om.det(Hv) - om.det(H)) < 1e-9 * abs(om.det(H)))
@@ -291,7 +291,7 @@ views_blas_and_einsum :: proc(t: ^testing.T) {
     om.beinsum("ij,ik->jk", A, A, &Ev) // gemm path: A^T A
     AtA := om.dot(A, A, ob.Transpose.Trans)
     defer om.tensor_destroy(&AtA)
-    testing.expect(t, max_diff(Ev, AtA) < 1e-12)
+    testing.expect(t, om.allclose(Ev, AtA, rtol = 0, atol = 1e-12))
     testing.expect_value(t, om.atv(E, 0, 0), 0)
 
     diag := om.zeros(complex128, [2]int{5, 2})

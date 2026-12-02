@@ -18,6 +18,22 @@ expect_close :: proc(t: ^testing.T, got, want: []$T, tol: f64, loc := #caller_lo
     }
 }
 
+// for operations
+check_apply :: proc(
+    $T: typeid,
+    t: ^testing.T,
+    got, src: om.Tensor(T, 2),
+    f: proc "contextless" (x: T) -> T,
+    tol: T,
+    loc := #caller_location,
+) {
+    for i in 0 ..< src.shape[0] {
+        for j in 0 ..< src.shape[1] {
+            testing.expect(t, abs(om.atv(got, i, j) - f(om.atv(src, i, j))) < tol, loc = loc)
+        }
+    }
+}
+
 // R R^H + n I: Hermitian positive definite
 random_hpd :: proc($T: typeid, n: int) -> om.Tensor(T, 2) {
     r := om.randn(T, [2]int{n, n})
@@ -27,18 +43,6 @@ random_hpd :: proc($T: typeid, n: int) -> om.Tensor(T, 2) {
         a.data[i * n + i] += T(f64(n))
     }
     return a
-}
-
-// max |got[i, j] - want[i, j]| read through the strides of both
-max_diff :: proc(got, want: om.Tensor($T, 2)) -> f64 {
-    assert(got.shape == want.shape)
-    d := 0.0
-    for i in 0 ..< got.shape[0] {
-        for j in 0 ..< got.shape[1] {
-            d = max(d, f64(abs(om.atv(got, i, j) - om.atv(want, i, j))))
-        }
-    }
-    return d
 }
 
 // The same values laid out three ways: contiguous, as a box of a larger tensor (gaps between

@@ -7,106 +7,49 @@ import om ".."
 import "../config"
 import ob "../openblas"
 
-// typed forms of core:math's generic procedures, to pass as values
-tanh_f64 :: proc "contextless" (x: f64) -> f64 {
-    return math.tanh(x)
-}
-atan_f64 :: proc "contextless" (x: f64) -> f64 {
-    return math.atan(x)
-}
-asinh_f64 :: proc "contextless" (x: f64) -> f64 {
-    return math.asinh(x)
-}
-cosh_f64 :: proc "contextless" (x: f64) -> f64 {
-    return math.cosh(x)
-}
-sinh_f64 :: proc "contextless" (x: f64) -> f64 {
-    return math.sinh(x)
-}
-atanh_f64 :: proc "contextless" (x: f64) -> f64 {
-    return math.atanh(x)
-}
-acosh_f64 :: proc "contextless" (x: f64) -> f64 {
-    return math.acosh(x)
-}
-cosh_f32 :: proc "contextless" (x: f32) -> f32 {
-    return math.cosh(x)
-}
-sinh_f32 :: proc "contextless" (x: f32) -> f32 {
-    return math.sinh(x)
-}
-tanh_f32 :: proc "contextless" (x: f32) -> f32 {
-    return math.tanh(x)
-}
-atan_f32 :: proc "contextless" (x: f32) -> f32 {
-    return math.atan(x)
-}
-asinh_f32 :: proc "contextless" (x: f32) -> f32 {
-    return math.asinh(x)
-}
-
-positive_matrix :: proc($T: typeid, m, n: int) -> om.Tensor(T, 2) {
-    A := om.zeros(T, [2]int{m, n})
-    om.fill_randu(&A)
-    om.iadd(&A, T(0.5)) // in (0.5, 1.5): valid for log, sqrt, pow, division
-    return A
-}
-
 @(test)
 ops_unary_on_all_layouts :: proc(t: ^testing.T) {
-    A := positive_matrix(f64, 3, 4)
+    A := om.randu(f64, [2]int{3, 4})
     defer om.tensor_destroy(&A)
     L := make_layouts(A)
     defer destroy_layouts(&L)
 
-    check :: proc(
-        t: ^testing.T,
-        got, src: om.Tensor(f64, 2),
-        f: proc "contextless" (x: f64) -> f64,
-        loc := #caller_location,
-    ) {
-        for i in 0 ..< src.shape[0] {
-            for j in 0 ..< src.shape[1] {
-                testing.expect(t, abs(om.atv(got, i, j) - f(om.atv(src, i, j))) < 1e-14, loc = loc)
-            }
-        }
-    }
     for src in ([]om.Tensor(f64, 2){L.plain, L.boxed, L.transposed}) {
         r := om.sqrt(src)
-        check(t, r, src, math.sqrt_f64)
+        check_apply(f64, t, r, src, math.sqrt_f64, 1e-14)
         om.tensor_destroy(&r)
         r = om.exp(src)
-        check(t, r, src, math.exp_f64)
+        check_apply(f64, t, r, src, math.exp_f64, 1e-14)
         om.tensor_destroy(&r)
         r = om.log(src)
-        check(t, r, src, math.ln_f64)
+        check_apply(f64, t, r, src, math.ln_f64, 1e-14)
         om.tensor_destroy(&r)
         r = om.log10(src)
-        check(t, r, src, math.log10_f64)
+        check_apply(f64, t, r, src, math.log10_f64, 1e-14)
         om.tensor_destroy(&r)
         r = om.sin(src)
-        check(t, r, src, math.sin_f64)
+        check_apply(f64, t, r, src, math.sin_f64, 1e-14)
         om.tensor_destroy(&r)
         r = om.cos(src)
-        check(t, r, src, math.cos_f64)
+        check_apply(f64, t, r, src, math.cos_f64, 1e-14)
         om.tensor_destroy(&r)
         r = om.tan(src)
-        check(t, r, src, math.tan_f64)
+        check_apply(f64, t, r, src, math.tan_f64, 1e-14)
         om.tensor_destroy(&r)
         r = om.tanh(src)
-        check(t, r, src, tanh_f64)
+        check_apply(f64, t, r, src, math.tanh, 1e-14)
         om.tensor_destroy(&r)
         r = om.atan(src)
-        check(t, r, src, atan_f64)
+        check_apply(f64, t, r, src, math.atan, 1e-14)
         om.tensor_destroy(&r)
         r = om.asinh(src)
-        check(t, r, src, asinh_f64)
+        check_apply(f64, t, r, src, math.asinh, 1e-14)
         om.tensor_destroy(&r)
         r = om.cosh(src)
-        check(t, r, src, cosh_f64)
+        check_apply(f64, t, r, src, math.cosh, 1e-14)
         om.tensor_destroy(&r)
         r = om.sinh(src)
-        check(t, r, src, sinh_f64)
+        check_apply(f64, t, r, src, math.sinh, 1e-14)
         om.tensor_destroy(&r)
 
         n := om.neg(src)
@@ -119,24 +62,24 @@ ops_unary_on_all_layouts :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&half)
     om.isubtract(&half, 0.25) // in (0, 0.5)
     r := om.asin(half)
-    check(t, r, half, math.asin_f64)
+    check_apply(f64, t, r, half, math.asin_f64, 1e-14)
     om.tensor_destroy(&r)
     r = om.acos(half)
-    check(t, r, half, math.acos_f64)
+    check_apply(f64, t, r, half, math.acos_f64, 1e-14)
     om.tensor_destroy(&r)
     r = om.atanh(half)
-    check(t, r, half, atanh_f64)
+    check_apply(f64, t, r, half, math.atanh, 1e-14)
     om.tensor_destroy(&r)
     big := om.add(L.transposed, 1.0) // in (1.5, 2.5)
     defer om.tensor_destroy(&big)
     r = om.acosh(big)
-    check(t, r, big, acosh_f64)
+    check_apply(f64, t, r, big, math.acosh, 1e-14)
     om.tensor_destroy(&r)
 }
 
 @(test)
 ops_unary_in_place_on_views :: proc(t: ^testing.T) {
-    A := positive_matrix(f32, 4, 5)
+    A := om.randu(f32, [2]int{4, 5})
     defer om.tensor_destroy(&A)
     L := make_layouts(A)
     defer destroy_layouts(&L)
@@ -157,64 +100,48 @@ ops_unary_in_place_on_views :: proc(t: ^testing.T) {
     om.iabs(&L.transposed)
     om.isin(&L.transposed)
     om.iasin(&L.transposed)
-    testing.expect(t, max_diff(L.transposed, A) < 1e-5)
+    testing.expect(t, om.allclose(L.transposed, A, rtol = 0, atol = 1e-5))
 
     // one by one: generic procedures cannot be stored as procedure values
-    same :: proc(
-        t: ^testing.T,
-        got, src: om.Tensor(f32, 2),
-        f: proc "contextless" (x: f32) -> f32,
-        loc := #caller_location,
-    ) {
-        for x, i in got.data {
-            testing.expect(t, abs(x - f(src.data[i])) < 1e-5, loc = loc)
-        }
-    }
     c := om.tensor_copy(A)
     om.icos(&c)
-    same(t, c, A, math.cos_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(A)
+    check_apply(f32, t, c, A, math.cos_f32, 1e-5)
+    om.assign(c, A)
     om.itan(&c)
-    same(t, c, A, math.tan_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(A)
+    check_apply(f32, t, c, A, math.tan_f32, 1e-5)
+    om.assign(c, A)
     om.icosh(&c)
-    same(t, c, A, cosh_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(A)
+    check_apply(f32, t, c, A, math.cosh, 1e-5)
+    om.assign(c, A)
     om.isinh(&c)
-    same(t, c, A, sinh_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(A)
+    check_apply(f32, t, c, A, math.sinh, 1e-5)
+    om.assign(c, A)
     om.itanh(&c)
-    same(t, c, A, tanh_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(A)
+    check_apply(f32, t, c, A, math.tanh, 1e-5)
+    om.assign(c, A)
     om.iatan(&c)
-    same(t, c, A, atan_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(A)
+    check_apply(f32, t, c, A, math.atan, 1e-5)
+    om.assign(c, A)
     om.iasinh(&c)
-    same(t, c, A, asinh_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(A)
+    check_apply(f32, t, c, A, math.asinh, 1e-5)
+    om.assign(c, A)
     om.ilog10(&c)
-    same(t, c, A, math.log10_f32)
-    om.tensor_destroy(&c)
+    check_apply(f32, t, c, A, math.log10_f32, 1e-5)
+
     B := om.multiply(A, f32(0.25)) // in (0.125, 0.375)
     defer om.tensor_destroy(&B)
-    c = om.tensor_copy(B)
+    om.assign(c, B)
     om.iacos(&c)
-    same(t, c, B, math.acos_f32)
-    om.tensor_destroy(&c)
-    c = om.tensor_copy(B)
+    check_apply(f32, t, c, B, math.acos_f32, 1e-5)
+
+    om.assign(c, B)
     om.iatanh(&c)
     for x, i in c.data {
         testing.expect(t, abs(x - math.atanh(B.data[i])) < 1e-5)
     }
-    om.tensor_destroy(&c)
-    c = om.add(A, f32(1))
+
+    om.assign(c, A)
+    om.iadd(&c, 1.0)
     om.iacosh(&c)
     for x, i in c.data {
         testing.expect(t, abs(x - math.acosh(A.data[i] + 1)) < 1e-5)
@@ -242,7 +169,7 @@ ops_complex_parts :: proc(t: ^testing.T) {
             }
         }
         back := om.tensor_complex_from_parts(re, im)
-        testing.expect(t, max_diff(back, Z) == 0)
+        testing.expect(t, om.allclose(back, Z, rtol = 0, atol = 0))
         om.tensor_destroy(&back)
         om.tensor_destroy(&cj)
         om.tensor_destroy(&re)
@@ -251,15 +178,15 @@ ops_complex_parts :: proc(t: ^testing.T) {
     }
 
     // from parts of views, and in-place conjugation of a view
-    parts := om.zeros(f32, [2]int{2, 6})
-    defer om.tensor_destroy(&parts)
-    for &x, i in parts.data {
-        x = f32(i)
-    }
+    data := om.arange(f32, 0, 2 * 6, 1)
+    defer om.tensor_destroy(&data)
+    parts := om.ireshape(data, [2]int{2, 6})
+
     z := om.tensor_complex_from_parts(
         om.view(parts, {0, 0}, {2, 3}),
         om.view(parts, {0, 3}, {2, 6}),
     )
+
     defer om.tensor_destroy(&z)
     testing.expect_value(t, om.atv(z, 1, 2), complex(f32(8), f32(11)))
     om.iconjugate(&L.boxed)
@@ -276,9 +203,9 @@ ops_complex_parts :: proc(t: ^testing.T) {
 
 @(test)
 ops_binary_all_forms :: proc(t: ^testing.T) {
-    A := positive_matrix(f64, 3, 4)
+    A := om.randu(f64, [2]int{3, 4})
     defer om.tensor_destroy(&A)
-    B := positive_matrix(f64, 3, 4)
+    B := om.randu(f64, [2]int{3, 4})
     defer om.tensor_destroy(&B)
     LA, LB := make_layouts(A), make_layouts(B)
     defer destroy_layouts(&LA)
@@ -352,9 +279,9 @@ ops_binary_all_forms :: proc(t: ^testing.T) {
 
 @(test)
 ops_binary_in_place :: proc(t: ^testing.T) {
-    A := positive_matrix(f64, 3, 4)
+    A := om.randu(f64, [2]int{3, 4})
     defer om.tensor_destroy(&A)
-    B := positive_matrix(f64, 3, 4)
+    B := om.randu(f64, [2]int{3, 4})
     defer om.tensor_destroy(&B)
     alpha := 0.8
 
@@ -430,7 +357,13 @@ ops_binary_in_place :: proc(t: ^testing.T) {
                     want = om.pow(alpha, A)
                 }
             }
-            testing.expectf(t, max_diff(L.boxed, want) < 1e-12, "%v %v", op, form)
+            testing.expectf(
+                t,
+                om.allclose(L.boxed, want, rtol = 0, atol = 1e-12),
+                "%v %v",
+                op,
+                form,
+            )
             // the margin around the box is untouched
             tol := 0.0 if config.DISABLE_OPENBLAS else 1e-12
             testing.expect(t, abs(om.sum(L.parent) - om.sum(L.boxed)) <= tol)
@@ -447,7 +380,7 @@ ops_binary_in_place :: proc(t: ^testing.T) {
     om.binary_into(C, C, om.transpose_view(Bt), .Add)
     want := om.add(A, B)
     defer om.tensor_destroy(&want)
-    testing.expect(t, max_diff(C, want) < 1e-15)
+    testing.expect(t, om.allclose(C, want, rtol = 0, atol = 1e-15))
 }
 
 @(test)
