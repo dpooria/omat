@@ -22,7 +22,7 @@ Loop :: struct($N: int) {
 }
 
 // true when elements of this shape and these strides lie row-major without gaps
-is_contiguous_strides :: proc(shape, strides: [$N]int) -> bool {
+is_contiguous_strides :: #force_inline proc(shape, strides: [$N]int) -> bool {
     size := 1
     for d := N - 1; d >= 0; d -= 1 {
         if shape[d] != 1 && strides[d] != size {
@@ -57,7 +57,7 @@ plan_loop :: proc(shape: [$N]int, operand_strides: ..[N]int) -> Loop(N) {
     return l
 }
 
-loop_step :: proc(l: Loop($N), strides: [N]int) -> int {
+loop_step :: #force_inline proc(l: Loop($N), strides: [N]int) -> int {
     if l.flat {
         return 0 if strides == {} else 1
     }
@@ -68,15 +68,18 @@ loop_step :: proc(l: Loop($N), strides: [N]int) -> int {
     }
 }
 
-row_offset :: proc(l: Loop($N), r: int, strides: [N]int) -> int {
+row_offset :: #force_inline proc(l: Loop($N), r: int, strides: [N]int) -> int {
     if l.flat {
         return 0
     }
     r := r
     offset := 0
-    for d := N - 2; d >= 0; d -= 1 {
-        offset += (r % l.shape[d]) * strides[d]
-        r /= l.shape[d]
+    when N > 1 {
+        for d := N - 2; d > 0; d -= 1 {
+            offset += (r % l.shape[d]) * strides[d]
+            r /= l.shape[d]
+        }
+        offset += r * strides[0]
     }
     return offset
 }

@@ -85,7 +85,10 @@ permute_view :: proc(t: Tensor($T, $N), axes: []int) -> Tensor(T, N) {
     res.borrowed = true
     seen: [N]bool
     for axis, i in axes {
-        assert_bound(0 <= axis && axis < N && !seen[axis], "permute_view: axes must be a permutation")
+        assert_bound(
+            0 <= axis && axis < N && !seen[axis],
+            "permute_view: axes must be a permutation",
+        )
         seen[axis] = true
         res.shape[i] = t.shape[axis]
         res.strides[i] = t.strides[axis]
@@ -135,7 +138,7 @@ leading_dimension :: proc(t: Tensor($T, $N)) -> int where N == 1 || N == 2 {
     }
 }
 
-offset_of_index :: proc(index: [$N]int, strides: [N]int) -> int {
+offset_of_index :: #force_inline proc(index: [$N]int, strides: [N]int) -> int {
     offset := 0
     for i, d in index {
         offset += i * strides[d]

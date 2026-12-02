@@ -10,7 +10,7 @@ unravel_index_col_major :: proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
     return indices
 }
 
-unravel_index :: proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
+unravel_index :: #force_inline proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
     assert_bound(0 <= idx && idx < size_of_shape(shape), "unravel_index: size out of bound")
     idx := idx
 
@@ -25,7 +25,10 @@ unravel_index :: proc(idx: int, shape: [$N]int) -> (indices: [N]int) {
 ravel_multi_index_slice :: proc(indices: []int, shape: [$N]int) -> (idx: int) {
     assert_bound(len(indices) == N, "ravel_multi_index: not enough indices")
     for i in 0 ..< N {
-        assert_bound(0 <= indices[i] && indices[i] < shape[i], "ravel_multi_index: index out of bound")
+        assert_bound(
+            0 <= indices[i] && indices[i] < shape[i],
+            "ravel_multi_index: index out of bound",
+        )
         idx = idx * shape[i] + indices[i]
     }
     return idx
@@ -50,7 +53,7 @@ ravel_multi_index :: proc {
     ravel_multi_index_slice,
 }
 
-at_indices_arr :: proc(t: Tensor($T, $N), indices: [N]int) -> ^T {
+at_indices_arr :: #force_inline proc(t: Tensor($T, $N), indices: [N]int) -> ^T {
     for i, d in indices {
         assertf_bound(
             0 <= i && i < t.shape[d],
@@ -64,27 +67,79 @@ at_indices_arr :: proc(t: Tensor($T, $N), indices: [N]int) -> ^T {
     return &t.data[offset_of_index(indices, t.strides)]
 }
 
-at_indices_int :: proc(t: Tensor($T, $N), indices: ..int) -> ^T {
+at_indices_int :: #force_inline proc(t: Tensor($T, $N), indices: ..int) -> ^T {
     assert_bound(len(indices) == N, "at: one index per axis")
     index: [N]int
     copy(index[:], indices)
     return at_indices_arr(t, index)
 }
 
+// explicit 1-5 dimensional variants to avoid copy to array overhead of the sliced version
+at_indices_1 :: #force_inline proc(t: Tensor($T, 1), i: int) -> ^T {
+    return at_indices_arr(t, {i})
+}
+
+at_indices_2 :: #force_inline proc(t: Tensor($T, 2), i, j: int) -> ^T {
+    return at_indices_arr(t, {i, j})
+}
+
+at_indices_3 :: #force_inline proc(t: Tensor($T, 3), i, j, k: int) -> ^T {
+    return at_indices_arr(t, {i, j, k})
+}
+
+at_indices_4 :: #force_inline proc(t: Tensor($T, 4), i, j, k, l: int) -> ^T {
+    return at_indices_arr(t, {i, j, k, l})
+}
+
+at_indices_5 :: #force_inline proc(t: Tensor($T, 5), i, j, k, l, m: int) -> ^T {
+    return at_indices_arr(t, {i, j, k, l, m})
+}
+
 at :: proc {
+    at_indices_1,
+    at_indices_2,
+    at_indices_3,
+    at_indices_4,
+    at_indices_5,
     at_indices_int,
     at_indices_arr,
 }
 
-atv_indices_arr :: proc(t: Tensor($T, $N), indices: [N]int) -> T {
+atv_indices_arr :: #force_inline proc(t: Tensor($T, $N), indices: [N]int) -> T {
     return at_indices_arr(t, indices)^
 }
 
-atv_indices_int :: proc(t: Tensor($T, $N), indices: ..int) -> T {
+atv_indices_int :: #force_inline proc(t: Tensor($T, $N), indices: ..int) -> T {
     return at_indices_int(t, ..indices)^
 }
 
+// explicit 1-5 dimensional variants to avoid the copy-to-array overhead of the sliced version
+atv_indices_1 :: #force_inline proc(t: Tensor($T, 1), i: int) -> T {
+    return at_indices_arr(t, {i})^
+}
+
+atv_indices_2 :: #force_inline proc(t: Tensor($T, 2), i, j: int) -> T {
+    return at_indices_arr(t, {i, j})^
+}
+
+atv_indices_3 :: #force_inline proc(t: Tensor($T, 3), i, j, k: int) -> T {
+    return at_indices_arr(t, {i, j, k})^
+}
+
+atv_indices_4 :: #force_inline proc(t: Tensor($T, 4), i, j, k, l: int) -> T {
+    return at_indices_arr(t, {i, j, k, l})^
+}
+
+atv_indices_5 :: #force_inline proc(t: Tensor($T, 5), i, j, k, l, m: int) -> T {
+    return at_indices_arr(t, {i, j, k, l, m})^
+}
+
 atv :: proc {
+    atv_indices_1,
+    atv_indices_2,
+    atv_indices_3,
+    atv_indices_4,
+    atv_indices_5,
     atv_indices_int,
     atv_indices_arr,
 }

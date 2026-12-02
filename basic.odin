@@ -30,8 +30,8 @@ epsilon :: proc(
     }
 }
 
-size_of_shape :: proc(shape: [$N]int) -> int {
-    size := 1
+size_of_shape :: #force_inline proc(shape: [$N]int) -> int {
+    size: int = 1
     for s in shape {
         size *= s
     }
