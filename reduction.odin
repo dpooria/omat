@@ -269,3 +269,14 @@ allclose :: proc {
     allclose_ts,
 }
 
+// trace of a matrix
+trace :: proc(A: Tensor($T, 2)) -> T {
+    assert_bound(is_square(A), "trace: A must be square")
+    n := A.shape[0]
+    tr: T
+    for i in 0 ..< n {
+        tr += A.data[i * (A.strides[0] + A.strides[1])]
+    }
+    return tr
+}
+
