@@ -107,9 +107,8 @@ f32_dot_mv :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(y2, 1), 20.0)
     testing.expect_value(t, om.atv(y2, 2), 24.0)
 
-    I := om.identity(f32, 6)
+    I := om.imultiply(om.identity(f32, 6), 5.0)
     defer om.tensor_destroy(&I)
-    om.imultiply(f32(5.0), I)
     b := om.zeros(f32, [1]int{6})
     defer om.tensor_destroy(&b)
     b.data[0] = 3.0
@@ -190,9 +189,8 @@ complex64_dot_mv :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(y, 1), 10.4 + 40.8i)
     testing.expect_value(t, om.atv(y, 2), 24.0 - 40.0i)
 
-    I := om.identity(complex64, 6)
+    I := om.imultiply(om.identity(complex64, 6), 5.0)
     defer om.tensor_destroy(&I)
-    om.imultiply(complex64(5.0), I)
     b := om.zeros(complex64, [1]int{6})
     defer om.tensor_destroy(&b)
     b.data[0] = 3.0
@@ -238,9 +236,8 @@ complex128_dot_mv :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(y, 1), 10.4 + 40.8i)
     testing.expect_value(t, om.atv(y, 2), 24.0 - 40.0i)
 
-    I := om.identity(complex128, 6)
+    I := om.imultiply(om.identity(complex128, 6), 5.0)
     defer om.tensor_destroy(&I)
-    om.imultiply(complex128(5.0), I)
     b := om.zeros(complex128, [1]int{6})
     defer om.tensor_destroy(&b)
     b.data[0] = 3.0

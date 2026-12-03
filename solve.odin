@@ -7,7 +7,7 @@ import ob "openblas"
 
 // Solves A x = b for b a vector or for every row of B, with L from cholesky(A); x replaces b.
 // Only the lower triangle of L is read.
-icho_solve :: proc(L: Tensor($T, 2), B: Tensor(T, $M)) where M == 1 || M == 2 {
+icho_solve :: proc(L: Tensor($T, 2), B: Tensor(T, $M)) -> Tensor(T, M) where M == 1 || M == 2 {
     assert_bound(is_square(L), "cho_solve: L must be square")
     n := L.shape[0]
     assertf_bound(
@@ -24,6 +24,7 @@ icho_solve :: proc(L: Tensor($T, 2), B: Tensor(T, $M)) where M == 1 || M == 2 {
     info := ob.potrs(.ColMajor, .Upper, N, nrhs, raw_data(L.data), ldl, raw_data(B.data), ldb)
     assert(info == 0, "cho_solve: invalid argument")
     iconjugate(B)
+    return B
 }
 
 @(require_results)
@@ -44,7 +45,7 @@ isolve_triangular :: proc(
     A: Tensor($T, 2),
     B: Tensor(T, $M),
     uplo := ob.UpLo.Lower,
-) where M == 1 ||
+) -> Tensor(T, M) where M == 1 ||
     M == 2 {
     assert_bound(is_square(A), "solve_triangular: A must be square")
     n := A.shape[0]
@@ -70,6 +71,7 @@ isolve_triangular :: proc(
         raw_data(B.data),
         ob.blasint(leading_dimension(B)),
     )
+    return B
 }
 
 @(require_results)

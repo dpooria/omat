@@ -38,9 +38,10 @@ diag :: proc(v: Tensor($T, 1), allocator := context.allocator) -> Tensor(T, 2) {
 }
 
 // works on views too, e.g. zeroing a block
-fill :: proc(t: Tensor($T, $N), value: T) {
+fill :: proc(t: Tensor($T, $N), value: T) -> Tensor(T, N) {
     value := value
     assign(t, broadcast(&value, t.shape))
+    return t
 }
 
 @(require_results)
@@ -118,7 +119,7 @@ random_normal :: proc(
 }
 
 // uniform in [0, 1) for real types and for both parts of complex ones
-fill_randu :: proc(t: Tensor($T, $N), generator := context.random_generator) {
+fill_randu :: proc(t: Tensor($T, $N), generator := context.random_generator) -> Tensor(T, N) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -127,6 +128,7 @@ fill_randu :: proc(t: Tensor($T, $N), generator := context.random_generator) {
             t.data[p + k * step] = random_value(T, false, generator)
         }
     }
+    return t
 }
 
 // create a uniform distributed random Tensor
@@ -143,7 +145,7 @@ randu :: proc(
 }
 
 // standard normal for real types and for both parts of complex ones
-fill_randn :: proc(t: Tensor($T, $N), generator := context.random_generator) {
+fill_randn :: proc(t: Tensor($T, $N), generator := context.random_generator) -> Tensor(T, N) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -152,6 +154,7 @@ fill_randn :: proc(t: Tensor($T, $N), generator := context.random_generator) {
             t.data[p + k * step] = random_value(T, true, generator)
         }
     }
+    return t
 }
 
 // create a standard normal distributed random Tensor

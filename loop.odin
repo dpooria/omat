@@ -38,9 +38,11 @@ plan_loop :: proc(shape: [$N]int, operand_strides: ..[N]int) -> Loop(N) {
         shape = shape,
         flat  = true,
     }
-    for s in operand_strides {
-        if s != {} && !is_contiguous_strides(shape, s) {
-            l.flat = false
+    when N > 0 {
+        for s in operand_strides {
+            if s != {} && !is_contiguous_strides(shape, s) {
+                l.flat = false
+            }
         }
     }
     size := size_of_shape(shape)

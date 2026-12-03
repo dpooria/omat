@@ -5,7 +5,7 @@ package omat
 // proc groups like math.exp pick their overload.
 
 // t[i] = f(t[i]) for any procedure f, over any strides
-iapply_generic :: proc(t: Tensor($T, $N), f: $F) {
+iapply_generic :: proc(t: Tensor($T, $N), f: $F) -> Tensor(T, N) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -14,10 +14,11 @@ iapply_generic :: proc(t: Tensor($T, $N), f: $F) {
             t.data[p + k * step] = f(t.data[p + k * step])
         }
     }
+    return t
 }
 
 // t[i] = f(t[i], arg) for any procedure f, over any strides
-iapply_generic_arg :: proc(t: Tensor($T, $N), f: $F, arg: T) {
+iapply_generic_arg :: proc(t: Tensor($T, $N), f: $F, arg: T) -> Tensor(T, N) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -26,14 +27,17 @@ iapply_generic_arg :: proc(t: Tensor($T, $N), f: $F, arg: T) {
             t.data[p + k * step] = f(t.data[p + k * step], arg)
         }
     }
+    return t
 }
 
-iapply_ctx :: proc(t: Tensor($T, $N), f: proc(x: T) -> T) {
+iapply_ctx :: proc(t: Tensor($T, $N), f: proc(x: T) -> T) -> Tensor(T, N) {
     iapply_generic(t, f)
+    return t
 }
 
-iapply_ctx_1arg :: proc(t: Tensor($T, $N), f: proc(x: T, arg: T) -> T, arg: T) {
+iapply_ctx_1arg :: proc(t: Tensor($T, $N), f: proc(x: T, arg: T) -> T, arg: T) -> Tensor(T, N) {
     iapply_generic_arg(t, f, arg)
+    return t
 }
 
 iapply :: proc {
@@ -65,16 +69,18 @@ apply :: proc {
     apply_ctx_1arg,
 }
 
-iapply_ctxless_noargs :: proc(t: Tensor($T, $N), f: proc "contextless" (x: T) -> T) {
+iapply_ctxless_noargs :: proc(t: Tensor($T, $N), f: proc "contextless" (x: T) -> T) -> Tensor(T, N) {
     iapply_generic(t, f)
+    return t
 }
 
 iapply_ctxless_1arg :: proc(
     t: Tensor($T, $N),
     f: proc "contextless" (x: T, arg: T) -> T,
     arg: T,
-) {
+) -> Tensor(T, N) {
     iapply_generic_arg(t, f, arg)
+    return t
 }
 
 iapply_ctxless :: proc {

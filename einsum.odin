@@ -321,7 +321,7 @@ beinsum_one :: proc(
     C: Tensor(T, $NC),
     alpha := 1.0,
     beta := 0.0,
-) {
+) -> Tensor(T, NC) {
     a, _, out, conj_a, _ := parse_einsum(spec)
     sizes := einsum_sizes(a, "", out, A.shape, [0]int{})
     assertf_bound(
@@ -344,6 +344,7 @@ beinsum_one :: proc(
         conj_a,
         false,
     )
+    return C
 }
 
 // C = beta C + alpha einsum(spec, A, B); C must have the output's shape
@@ -354,7 +355,7 @@ beinsum_two :: proc(
     C: Tensor(T, $NC),
     alpha := 1.0,
     beta := 0.0,
-) {
+) -> Tensor(T, NC) {
     a, b, out, conj_a, conj_b := parse_einsum(spec)
     sizes := einsum_sizes(a, b, out, A.shape, B.shape)
     assertf_bound(
@@ -366,9 +367,10 @@ beinsum_two :: proc(
     // empty operands go through the loop, which only scales C then
     if einsum_uses_gemm(a, b, out) && size_of_shape(A.shape) > 0 && size_of_shape(B.shape) > 0 {
         einsum_gemm(a, b, out, sizes, A, B, C, T(alpha), T(beta), conj_a, conj_b)
-        return
+        return C
     }
     einsum_loop(a, b, out, sizes, A, B, C, T(alpha), T(beta), conj_a, conj_b)
+    return C
 }
 
 beinsum :: proc {

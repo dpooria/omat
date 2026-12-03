@@ -147,8 +147,9 @@ offset_of_index :: #force_inline proc(index: [$N]int, strides: [N]int) -> int {
 }
 
 // dst = src element by element, for tensors and views of the same shape: dst[...] = src
-assign :: proc(dst, src: Tensor($T, $N)) {
+assign :: proc(dst, src: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(dst, src, .Copy)
+    return dst
 }
 
 // the main diagonal of A as a view with stride strides[0] + strides[1]

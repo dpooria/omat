@@ -53,6 +53,8 @@ See the [examples directory](examples/) for more.
   reads without copies, and each vector is contiguous.
 - **Names**: `f(x)` returns a new tensor, `if(x)` works in place, `bf(..., out)` writes into a
   given buffer (`bdot`, `beinsum`, `bbraket`). `*_into` kernels write into any output view.
+- In place and explicit-output procedures return the modified tensor for chaining, unless they return an error.
+  The returned tensor shares the same storage and ownership; it is not a new allocation.
 - **Types pick the routine**: `f32`, `f64`, `complex64`, `complex128` go to the matching
   s/d/c/z BLAS and LAPACK functions (`openblas/generic.odin`).
 - **Errors**: shape mistakes are assertions which can be disabled by `-define:OMAT_DISABLE_BOUNDS_CHECKING=true`;

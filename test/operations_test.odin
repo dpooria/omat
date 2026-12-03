@@ -85,9 +85,7 @@ ops_unary_in_place_on_views :: proc(t: ^testing.T) {
     defer destroy_layouts(&L)
 
     // writes only the box, leaves the parent's margin alone
-    om.isqrt(L.boxed)
-    om.iexp(L.boxed)
-    om.ilog(L.boxed)
+    om.ilog(om.iexp(om.isqrt(L.boxed)))
     for i in 0 ..< 4 {
         for j in 0 ..< 5 {
             testing.expect(t, abs(om.atv(L.boxed, i, j) - math.sqrt(om.atv(A, i, j))) < 1e-5)
@@ -96,53 +94,37 @@ ops_unary_in_place_on_views :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(L.parent, 0, 0), 0)
     testing.expect_value(t, om.atv(L.parent, 5, 7), 0)
 
-    om.ineg(L.transposed)
-    om.iabs(L.transposed)
-    om.isin(L.transposed)
-    om.iasin(L.transposed)
+    om.iasin(om.isin(om.iabs(om.ineg(L.transposed))))
     testing.expect(t, om.allclose(L.transposed, A, rtol = 0, atol = 1e-5))
 
-    // one by one: generic procedures cannot be stored as procedure values
+    // one by one
     c := om.tensor_copy(A)
-    om.icos(c)
-    check_apply(f32, t, c, A, math.cos_f32, 1e-5)
-    om.assign(c, A)
-    om.itan(c)
-    check_apply(f32, t, c, A, math.tan_f32, 1e-5)
-    om.assign(c, A)
-    om.icosh(c)
-    check_apply(f32, t, c, A, math.cosh, 1e-5)
-    om.assign(c, A)
-    om.isinh(c)
-    check_apply(f32, t, c, A, math.sinh, 1e-5)
-    om.assign(c, A)
-    om.itanh(c)
-    check_apply(f32, t, c, A, math.tanh, 1e-5)
-    om.assign(c, A)
-    om.iatan(c)
-    check_apply(f32, t, c, A, math.atan, 1e-5)
-    om.assign(c, A)
-    om.iasinh(c)
-    check_apply(f32, t, c, A, math.asinh, 1e-5)
-    om.assign(c, A)
-    om.ilog10(c)
-    check_apply(f32, t, c, A, math.log10_f32, 1e-5)
+
+    check_apply(f32, t, om.icos(c), A, math.cos_f32, 1e-5)
+
+    check_apply(f32, t, om.itan(om.assign(c, A)), A, math.tan_f32, 1e-5)
+
+    check_apply(f32, t, om.icosh(om.assign(c, A)), A, math.cosh, 1e-5)
+
+    check_apply(f32, t, om.isinh(om.assign(c, A)), A, math.sinh, 1e-5)
+
+    check_apply(f32, t, om.itanh(om.assign(c, A)), A, math.tanh, 1e-5)
+
+    check_apply(f32, t, om.iatan(om.assign(c, A)), A, math.atan, 1e-5)
+
+    check_apply(f32, t, om.iasinh(om.assign(c, A)), A, math.asinh, 1e-5)
+
+    check_apply(f32, t, om.ilog10(om.assign(c, A)), A, math.log10_f32, 1e-5)
 
     B := om.multiply(A, f32(0.25)) // in (0.125, 0.375)
     defer om.tensor_destroy(&B)
-    om.assign(c, B)
-    om.iacos(c)
-    check_apply(f32, t, c, B, math.acos_f32, 1e-5)
 
-    om.assign(c, B)
-    om.iatanh(c)
-    for x, i in c.data {
-        testing.expect(t, abs(x - math.atanh(B.data[i])) < 1e-5)
-    }
+    check_apply(f32, t, om.iacos(om.assign(c, B)), B, math.acos_f32, 1e-5)
 
-    om.assign(c, A)
-    om.iadd(c, 1.0)
-    om.iacosh(c)
+    check_apply(f32, t, om.iatanh(om.assign(c, B)), B, math.atanh, 1e-5)
+
+    om.iacosh(om.iadd(om.assign(c, A), 1.0))
+
     for x, i in c.data {
         testing.expect(t, abs(x - math.acosh(A.data[i] + 1)) < 1e-5)
     }
@@ -467,3 +449,26 @@ ops_transpose_forms :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(I2, 2, 0), 2)
 }
 
+@(test)
+ops_chaining_preserves_storage_and_ownership :: proc(t: ^testing.T) {
+    A := om.isqrt(om.iadd(om.ones(f64, [2]int{2, 3}), 3))
+    defer om.tensor_destroy(&A)
+    testing.expect(t, !A.borrowed)
+    testing.expect(t, om.allclose(A, []f64{2, 2, 2, 2, 2, 2}, 0, 0))
+
+    row := om.view_row(A, 1)
+    result := om.iadd(om.imultiply(row, 3), 1)
+    testing.expect(t, result.borrowed)
+    testing.expect_value(t, result.shape, row.shape)
+    testing.expect_value(t, result.strides, row.strides)
+    testing.expect(t, raw_data(result.data) == raw_data(row.data))
+    testing.expect(t, om.allclose(A, []f64{2, 2, 2, 7, 7, 7}, 0, 0))
+
+    view := om.transpose_view(A)
+    clipped := om.iclip(om.iadd(view, 1), 0, 5)
+    testing.expect(t, clipped.borrowed)
+    testing.expect_value(t, clipped.shape, view.shape)
+    testing.expect_value(t, clipped.strides, view.strides)
+    testing.expect(t, raw_data(clipped.data) == raw_data(A.data))
+    testing.expect(t, om.allclose(A, []f64{3, 3, 3, 5, 5, 5}, 0, 0))
+}

@@ -60,7 +60,7 @@ bdot_mv_alpha_beta :: proc(
     y: Tensor(T, 1),
     alpha, beta: T,
     trans := ob.Transpose.NoTrans,
-) {
+) -> Tensor(T, 1) {
     switch trans {
     case .NoTrans, .ConjNoTrans:
         assertf_bound(
@@ -108,6 +108,7 @@ bdot_mv_alpha_beta :: proc(
         raw_data(y.data),
         ob.blasint(y.strides[0]),
     )
+    return y
 }
 
 bdot_mv_alpha :: proc(
@@ -116,8 +117,9 @@ bdot_mv_alpha :: proc(
     y: Tensor(T, 1),
     alpha: T,
     trans := ob.Transpose.NoTrans,
-) {
+) -> Tensor(T, 1) {
     bdot_mv_alpha_beta(A, x, y, alpha, T(0), trans)
+    return y
 }
 
 bdot_mv_default :: proc(
@@ -125,8 +127,9 @@ bdot_mv_default :: proc(
     x: Tensor(T, 1),
     y: Tensor(T, 1),
     trans := ob.Transpose.NoTrans,
-) {
+) -> Tensor(T, 1) {
     bdot_mv_alpha_beta(A, x, y, T(1), T(0), trans)
+    return y
 }
 
 bdot_mv :: proc {
@@ -212,7 +215,7 @@ bdot_mm_alpha_beta :: proc(
     alpha, beta: T,
     transA := ob.Transpose.NoTrans,
     transB := ob.Transpose.NoTrans,
-) {
+) -> Tensor(T, 2) {
     M := ob.blasint(C.shape[0])
     N := ob.blasint(C.shape[1])
     K: ob.blasint
@@ -288,7 +291,7 @@ bdot_mm_alpha_beta :: proc(
             ldc,
         )
         fill_hermitian(C, from = .Upper)
-        return
+        return C
     }
 
     ob.gemm(
@@ -307,6 +310,7 @@ bdot_mm_alpha_beta :: proc(
         raw_data(C.data),
         ldc,
     )
+    return C
 }
 
 bdot_mm_alpha :: proc(
@@ -316,8 +320,9 @@ bdot_mm_alpha :: proc(
     alpha: T,
     transA := ob.Transpose.NoTrans,
     transB := ob.Transpose.NoTrans,
-) {
+) -> Tensor(T, 2) {
     bdot_mm_alpha_beta(A, B, C, alpha, T(0), transA, transB)
+    return C
 }
 
 bdot_mm_default :: proc(
@@ -326,8 +331,9 @@ bdot_mm_default :: proc(
     C: Tensor(T, 2),
     transA := ob.Transpose.NoTrans,
     transB := ob.Transpose.NoTrans,
-) {
+) -> Tensor(T, 2) {
     bdot_mm_alpha_beta(A, B, C, T(1), T(0), transA, transB)
+    return C
 }
 
 bdot_mm :: proc {

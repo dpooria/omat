@@ -30,7 +30,7 @@ is_hermitian :: proc(A: Tensor($T, 2), tol := 0.0) -> bool {
 }
 
 // Overwrites one triangle of a square A (or view) with the conjugate of the other
-fill_hermitian :: proc(A: Tensor($T, 2), from: ob.UpLo) {
+fill_hermitian :: proc(A: Tensor($T, 2), from: ob.UpLo) -> Tensor(T, 2) {
     n := A.shape[0]
     rs, cs := A.strides[0], A.strides[1]
     for i in 0 ..< n {
@@ -42,28 +42,31 @@ fill_hermitian :: proc(A: Tensor($T, 2), from: ob.UpLo) {
             }
         }
     }
+    return A
 }
 
 // triangles
 
 // Zeroes the entries above diagonal k (k > 0 above the main diagonal, k < 0 below it)
-itril :: proc(A: Tensor($T, 2), k := 0) {
+itril :: proc(A: Tensor($T, 2), k := 0) -> Tensor(T, 2) {
     m, n := A.shape[0], A.shape[1]
     for i in 0 ..< m {
         for j in builtin.max(i + k + 1, 0) ..< n {
             A.data[i * A.strides[0] + j * A.strides[1]] = 0
         }
     }
+    return A
 }
 
 // Zeroes the entries below diagonal k
-itriu :: proc(A: Tensor($T, 2), k := 0) {
+itriu :: proc(A: Tensor($T, 2), k := 0) -> Tensor(T, 2) {
     m, n := A.shape[0], A.shape[1]
     for i in 0 ..< m {
         for j in 0 ..< builtin.min(i + k, n) {
             A.data[i * A.strides[0] + j * A.strides[1]] = 0
         }
     }
+    return A
 }
 
 // The lower triangle of A from diagonal k down, as numpy's tril
@@ -88,7 +91,7 @@ idot_triangular :: proc(
     A: Tensor($T, 2),
     B: Tensor(T, $M),
     uplo := ob.UpLo.Lower,
-) where M == 1 ||
+) -> Tensor(T, M) where M == 1 ||
     M == 2 {
     assert_bound(is_square(A), "dot_triangular: A must be square")
     n := A.shape[0]
@@ -114,6 +117,7 @@ idot_triangular :: proc(
         raw_data(B.data),
         ob.blasint(leading_dimension(B)),
     )
+    return B
 }
 
 @(require_results)

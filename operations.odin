@@ -248,7 +248,7 @@ binary_value :: #force_inline proc(x, y: $T, $op: BinaryOp) -> T {
 }
 
 // out = op(a) element by element; out may be a itself
-unary_into :: proc(out: Tensor($O, $N), a: Tensor($T, N), $op: UnaryOp) {
+unary_into :: proc(out: Tensor($O, $N), a: Tensor($T, N), $op: UnaryOp) -> Tensor(O, N) {
     assertf_bound(
         out.shape == a.shape,
         "element-wise operation: shapes differ; %v != %v",
@@ -258,11 +258,11 @@ unary_into :: proc(out: Tensor($O, $N), a: Tensor($T, N), $op: UnaryOp) {
     l := plan_loop(a.shape, out.strides, a.strides)
     so, sa := loop_step(l, out.strides), loop_step(l, a.strides)
     if l.flat && so == 1 && sa == 1 {
-        out, a := out.data[:l.n], a.data[:l.n]
-        for &x, k in out {
+        dst, a := out.data[:l.n], a.data[:l.n]
+        for &x, k in dst {
             x = unary_value(O, a[k], op)
         }
-        return
+        return out
     }
     for r in 0 ..< l.rows {
         po, pa := row_offset(l, r, out.strides), row_offset(l, r, a.strides)
@@ -270,10 +270,11 @@ unary_into :: proc(out: Tensor($O, $N), a: Tensor($T, N), $op: UnaryOp) {
             out.data[po + k * so] = unary_value(O, a.data[pa + k * sa], op)
         }
     }
+    return out
 }
 
 // out = a op b element by element; out may be a or b, and either may be a broadcast scalar
-binary_into :: proc(out, a, b: Tensor($T, $N), $op: BinaryOp) {
+binary_into :: proc(out, a, b: Tensor($T, $N), $op: BinaryOp) -> Tensor(T, N) {
     assertf_bound(
         out.shape == a.shape && a.shape == b.shape,
         "element-wise operation: shapes differ %v != %v | %v != %v",
@@ -285,26 +286,26 @@ binary_into :: proc(out, a, b: Tensor($T, $N), $op: BinaryOp) {
     l := plan_loop(a.shape, out.strides, a.strides, b.strides)
     so, sa, sb := loop_step(l, out.strides), loop_step(l, a.strides), loop_step(l, b.strides)
     if l.flat && so == 1 {
-        out := out.data[:l.n]
+        dst := out.data[:l.n]
         switch {
         case sa == 1 && sb == 1:
             a, b := a.data[:l.n], b.data[:l.n]
-            for &x, k in out {
+            for &x, k in dst {
                 x = binary_value(a[k], b[k], op)
             }
-            return
+            return out
         case sa == 1 && sb == 0:
             a, y := a.data[:l.n], b.data[0]
-            for &x, k in out {
+            for &x, k in dst {
                 x = binary_value(a[k], y, op)
             }
-            return
+            return out
         case sa == 0 && sb == 1:
             y, b := a.data[0], b.data[:l.n]
-            for &x, k in out {
+            for &x, k in dst {
                 x = binary_value(y, b[k], op)
             }
-            return
+            return out
         }
     }
     for r in 0 ..< l.rows {
@@ -314,6 +315,7 @@ binary_into :: proc(out, a, b: Tensor($T, $N), $op: BinaryOp) {
             out.data[po + k * so] = binary_value(a.data[pa + k * sa], b.data[pb + k * sb], op)
         }
     }
+    return out
 }
 
 // op(t) into a new tensor of element type O
@@ -348,8 +350,9 @@ neg :: proc(t: Tensor($T, $N), allocator := context.allocator) -> Tensor(T, N) {
     return unary(T, t, .Neg, allocator)
 }
 
-ineg :: proc(t: Tensor($T, $N)) {
+ineg :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Neg)
+    return t
 }
 
 // |t|, real for complex tensors
@@ -361,8 +364,9 @@ abs :: proc(
     return unary(intrinsics.type_elem_type(T), t, .Abs, allocator)
 }
 
-iabs :: proc(t: Tensor($T, $N)) where !intrinsics.type_is_complex(T) {
+iabs :: proc(t: Tensor($T, $N)) -> Tensor(T, N) where !intrinsics.type_is_complex(T) {
     unary_into(t, t, .Abs)
+    return t
 }
 
 // |t|^2 element by element, real for complex tensors: densities from wave functions
@@ -441,10 +445,11 @@ conjugate :: proc {
     conjugate_tensor,
 }
 
-iconjugate :: proc(t: Tensor($T, $N)) {
+iconjugate :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     when intrinsics.type_is_complex(T) {
         unary_into(t, t, .Conj)
     }
+    return t
 }
 
 // Real functions, applied element by element
@@ -528,68 +533,84 @@ atanh :: proc(t: Tensor($T, $N), allocator := context.allocator) -> Tensor(T, N)
     return unary(T, t, .Atanh, allocator)
 }
 
-isqrt :: proc(t: Tensor($T, $N)) {
+isqrt :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Sqrt)
+    return t
 }
 
-iexp :: proc(t: Tensor($T, $N)) {
+iexp :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Exp)
+    return t
 }
 
-ilog :: proc(t: Tensor($T, $N)) {
+ilog :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Log)
+    return t
 }
 
-ilog10 :: proc(t: Tensor($T, $N)) {
+ilog10 :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Log10)
+    return t
 }
 
-icos :: proc(t: Tensor($T, $N)) {
+icos :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Cos)
+    return t
 }
 
-isin :: proc(t: Tensor($T, $N)) {
+isin :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Sin)
+    return t
 }
 
-itan :: proc(t: Tensor($T, $N)) {
+itan :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Tan)
+    return t
 }
 
-iacos :: proc(t: Tensor($T, $N)) {
+iacos :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Acos)
+    return t
 }
 
-iasin :: proc(t: Tensor($T, $N)) {
+iasin :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Asin)
+    return t
 }
 
-iatan :: proc(t: Tensor($T, $N)) {
+iatan :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Atan)
+    return t
 }
 
-icosh :: proc(t: Tensor($T, $N)) {
+icosh :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Cosh)
+    return t
 }
 
-isinh :: proc(t: Tensor($T, $N)) {
+isinh :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Sinh)
+    return t
 }
 
-itanh :: proc(t: Tensor($T, $N)) {
+itanh :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Tanh)
+    return t
 }
 
-iacosh :: proc(t: Tensor($T, $N)) {
+iacosh :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Acosh)
+    return t
 }
 
-iasinh :: proc(t: Tensor($T, $N)) {
+iasinh :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Asinh)
+    return t
 }
 
-iatanh :: proc(t: Tensor($T, $N)) {
+iatanh :: proc(t: Tensor($T, $N)) -> Tensor(T, N) {
     unary_into(t, t, .Atanh)
+    return t
 }
 
 // -- binary operations: tensor op tensor, tensor op scalar, scalar op tensor --
@@ -740,17 +761,20 @@ pow :: proc {
 
 // -- in place: the tensor operand is overwritten --
 
-imultiply_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) {
+imultiply_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) -> Tensor(T, N) {
     binary_into(a, a, b, .Multiply)
+    return a
 }
 
-imultiply_scalar :: proc(t: Tensor($T, $N), alpha: T) {
+imultiply_scalar :: proc(t: Tensor($T, $N), alpha: T) -> Tensor(T, N) {
     alpha := alpha
     binary_into(t, t, broadcast(&alpha, t.shape), .Multiply)
+    return t
 }
 
-imultiply_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) where intrinsics.type_is_numeric(T) {
+imultiply_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) -> Tensor(T, N) where intrinsics.type_is_numeric(T) {
     imultiply_scalar(t, alpha)
+    return t
 }
 
 imultiply :: proc {
@@ -759,17 +783,20 @@ imultiply :: proc {
     imultiply_scalar2,
 }
 
-iadd_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) {
+iadd_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) -> Tensor(T, N) {
     binary_into(a, a, b, .Add)
+    return a
 }
 
-iadd_scalar :: proc(t: Tensor($T, $N), alpha: T) {
+iadd_scalar :: proc(t: Tensor($T, $N), alpha: T) -> Tensor(T, N) {
     alpha := alpha
     binary_into(t, t, broadcast(&alpha, t.shape), .Add)
+    return t
 }
 
-iadd_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) where intrinsics.type_is_numeric(T) {
+iadd_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) -> Tensor(T, N) where intrinsics.type_is_numeric(T) {
     iadd_scalar(t, alpha)
+    return t
 }
 iadd :: proc {
     iadd_tensors,
@@ -777,18 +804,21 @@ iadd :: proc {
     iadd_scalar2,
 }
 
-isubtract_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) {
+isubtract_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) -> Tensor(T, N) {
     binary_into(a, a, b, .Subtract)
+    return a
 }
 
-isubtract_scalar :: proc(t: Tensor($T, $N), alpha: T) {
+isubtract_scalar :: proc(t: Tensor($T, $N), alpha: T) -> Tensor(T, N) {
     alpha := alpha
     binary_into(t, t, broadcast(&alpha, t.shape), .Subtract)
+    return t
 }
 // t = alpha - t
-isubtract_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) where intrinsics.type_is_numeric(T) {
+isubtract_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) -> Tensor(T, N) where intrinsics.type_is_numeric(T) {
     alpha := alpha
     binary_into(t, broadcast(&alpha, t.shape), t, .Subtract)
+    return t
 }
 isubtract :: proc {
     isubtract_tensors,
@@ -796,18 +826,21 @@ isubtract :: proc {
     isubtract_scalar2,
 }
 
-idivide_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) {
+idivide_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) -> Tensor(T, N) {
     binary_into(a, a, b, .Divide)
+    return a
 }
 
-idivide_scalar :: proc(t: Tensor($T, $N), alpha: T) {
+idivide_scalar :: proc(t: Tensor($T, $N), alpha: T) -> Tensor(T, N) {
     alpha := alpha
     binary_into(t, t, broadcast(&alpha, t.shape), .Divide)
+    return t
 }
 // t = alpha / t
-idivide_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) where intrinsics.type_is_numeric(T) {
+idivide_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) -> Tensor(T, N) where intrinsics.type_is_numeric(T) {
     alpha := alpha
     binary_into(t, broadcast(&alpha, t.shape), t, .Divide)
+    return t
 }
 idivide :: proc {
     idivide_tensors,
@@ -815,18 +848,21 @@ idivide :: proc {
     idivide_scalar2,
 }
 
-ipow_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) {
+ipow_tensors :: proc(a: Tensor($T, $N), b: Tensor(T, N)) -> Tensor(T, N) {
     binary_into(a, a, b, .Pow)
+    return a
 }
 
-ipow_scalar :: proc(t: Tensor($T, $N), power: T) {
+ipow_scalar :: proc(t: Tensor($T, $N), power: T) -> Tensor(T, N) {
     power := power
     binary_into(t, t, broadcast(&power, t.shape), .Pow)
+    return t
 }
 // t = alpha^t
-ipow_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) where intrinsics.type_is_numeric(T) {
+ipow_scalar2 :: proc(alpha: $T, t: Tensor(T, $N)) -> Tensor(T, N) where intrinsics.type_is_numeric(T) {
     alpha := alpha
     binary_into(t, broadcast(&alpha, t.shape), t, .Pow)
+    return t
 }
 
 ipow :: proc {
@@ -838,16 +874,16 @@ ipow :: proc {
 // -- linear combinations and clipping --
 
 // y = alpha x + beta y in one pass, e.g. residuals r = H psi - e S psi; any strides
-iaxpby :: proc(y: Tensor($T, $N), alpha: T, x: Tensor(T, N), beta: T) {
+iaxpby :: proc(y: Tensor($T, $N), alpha: T, x: Tensor(T, N), beta: T) -> Tensor(T, N) {
     assertf_bound(y.shape == x.shape, "axpby: shapes differ: %v(y), %v(x)", y.shape, x.shape)
     l := plan_loop(y.shape, y.strides, x.strides)
     sy, sx := loop_step(l, y.strides), loop_step(l, x.strides)
     if l.flat && sy == 1 && sx == 1 {
-        y, x := y.data[:l.n], x.data[:l.n]
-        for &v, k in y {
+        dst, x := y.data[:l.n], x.data[:l.n]
+        for &v, k in dst {
             v = alpha * x[k] + beta * v
         }
-        return
+        return y
     }
     for r in 0 ..< l.rows {
         py, px := row_offset(l, r, y.strides), row_offset(l, r, x.strides)
@@ -855,15 +891,17 @@ iaxpby :: proc(y: Tensor($T, $N), alpha: T, x: Tensor(T, N), beta: T) {
             y.data[py + k * sy] = alpha * x.data[px + k * sx] + beta * y.data[py + k * sy]
         }
     }
+    return y
 }
 
 // y += alpha x
-iaxpy :: proc(y: Tensor($T, $N), alpha: T, x: Tensor(T, N)) {
+iaxpy :: proc(y: Tensor($T, $N), alpha: T, x: Tensor(T, N)) -> Tensor(T, N) {
     iaxpby(y, alpha, x, 1)
+    return y
 }
 
 // every element limited to lo ..= hi
-iclip :: proc(t: Tensor($T, $N), lo, hi: T) where !intrinsics.type_is_complex(T) {
+iclip :: proc(t: Tensor($T, $N), lo, hi: T) -> Tensor(T, N) where !intrinsics.type_is_complex(T) {
     assert(lo <= hi, "clip: lo > hi")
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
@@ -873,6 +911,7 @@ iclip :: proc(t: Tensor($T, $N), lo, hi: T) where !intrinsics.type_is_complex(T)
             t.data[p + k * step] = builtin.clamp(t.data[p + k * step], lo, hi)
         }
     }
+    return t
 }
 
 @(require_results)

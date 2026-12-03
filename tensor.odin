@@ -176,7 +176,7 @@ tensor_complex128_from_parts_tensor :: proc(
 }
 
 // out = complex(re, im) element by element, for tensors and views of one shape
-complex_into :: proc(out: Tensor($C, $N), re, im: Tensor($R, N)) {
+complex_into :: proc(out: Tensor($C, $N), re, im: Tensor($R, N)) -> Tensor(C, N) {
     assertf_bound(
         out.shape == re.shape && re.shape == im.shape,
         "complex_into: shapes differ (%v, %v, %v)",
@@ -195,6 +195,7 @@ complex_into :: proc(out: Tensor($C, $N), re, im: Tensor($R, N)) {
             out.data[po + k * so] = complex(re.data[pr + k * sr], im.data[pi + k * si])
         }
     }
+    return out
 }
 
 @(require_results)

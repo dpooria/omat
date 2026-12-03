@@ -199,13 +199,14 @@ grid_offset :: #force_inline proc(grid: Tensor($T, $N), flat: int, contiguous: b
 }
 
 // dst[i] = src[index[i]]
-gather_into :: proc(dst: Tensor($T, 1), src: Tensor(T, $N), index: []int) {
+gather_into :: proc(dst: Tensor($T, 1), src: Tensor(T, $N), index: []int) -> Tensor(T, 1) {
     assert_bound(dst.shape[0] == len(index), "gather: one index per dst")
     contiguous := is_contiguous(src)
     step := dst.strides[0]
     for flat, g in index {
         dst.data[g * step] = src.data[grid_offset(src, flat, contiguous)]
     }
+    return dst
 }
 
 @(require_results)
@@ -216,21 +217,23 @@ gather :: proc(src: Tensor($T, $N), index: []int, allocator := context.allocator
 }
 
 // dst[index[g]] = src[g], other elements untouched (zero the dst first for a fresh transform)
-scatter :: proc(dst: Tensor($T, $N), src: Tensor(T, 1), index: []int) {
+scatter :: proc(dst: Tensor($T, $N), src: Tensor(T, 1), index: []int) -> Tensor(T, N) {
     assert_bound(src.shape[0] == len(index), "scatter: one index per src")
     contiguous := is_contiguous(dst)
     step := src.strides[0]
     for flat, g in index {
         dst.data[grid_offset(dst, flat, contiguous)] = src.data[g * step]
     }
+    return dst
 }
 
 // dst[index[g]] += src[g]; repeated indices accumulate
-scatter_add :: proc(dst: Tensor($T, $N), src: Tensor(T, 1), index: []int) {
+scatter_add :: proc(dst: Tensor($T, $N), src: Tensor(T, 1), index: []int) -> Tensor(T, N) {
     assert_bound(src.shape[0] == len(index), "scatter_add: one index per src")
     contiguous := is_contiguous(dst)
     step := src.strides[0]
     for flat, g in index {
         dst.data[grid_offset(dst, flat, contiguous)] += src.data[g * step]
     }
+    return dst
 }

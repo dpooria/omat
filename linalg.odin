@@ -137,7 +137,7 @@ cholesky :: proc(A: Tensor($T, 2), allocator := context.allocator) -> (Tensor(T,
 
 // C[i, j] = <a_i|b_j> = sum_g conj(a[i, g]) b[j, g] for the rows of A and B, into C
 // herk does it when A and B are the same tensor.
-bbraket :: proc(A, B: Tensor($T, 2), C: Tensor(T, 2)) {
+bbraket :: proc(A, B: Tensor($T, 2), C: Tensor(T, 2)) -> Tensor(T, 2) {
     assertf_bound(
         A.shape[1] == B.shape[1],
         "braket: rows of A and B differ in length %v(A) != %v(B)",
@@ -156,9 +156,10 @@ bbraket :: proc(A, B: Tensor($T, 2), C: Tensor(T, 2)) {
         // <a_i|a_j> = conj((A A^H)[i, j])
         bdot_mm(A, A, C, .NoTrans, .ConjTrans)
         iconjugate(C)
-        return
+        return C
     }
     bdot_mm(A, B, C, .ConjNoTrans, .Trans)
+    return C
 }
 
 @(require_results)
@@ -216,7 +217,7 @@ iorthonormalize_overlap :: proc(psi, Spsi: Tensor($T, 2)) -> LinalgError {
 
 // Replaces the rows of psi (nrows <= ncols of them) with an orthonormal basis of their span, so that row
 // i combines only rows 0 ..< i + 1, as in Gram-Schmidt but with Householder stability.
-iorthonormalize :: proc(psi: Tensor($T, 2)) {
+iorthonormalize :: proc(psi: Tensor($T, 2)) -> Tensor(T, 2) {
     nrows, ncols := psi.shape[0], psi.shape[1]
     assertf_bound(
         nrows <= ncols,
@@ -234,6 +235,7 @@ iorthonormalize :: proc(psi: Tensor($T, 2)) {
     assert(info == 0, "orthonormalize: invalid argument")
     info = ob.ungqr(.ColMajor, N, K, K, a, lda, raw_data(tau))
     assert(info == 0, "orthonormalize: invalid argument")
+    return psi
 }
 
 @(require_results)
