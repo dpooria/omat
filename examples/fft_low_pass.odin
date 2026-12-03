@@ -19,7 +19,7 @@ main :: proc() {
     // One second at 64 Hz gives 1 Hz per bin. Keep bins through 8 Hz.
     spectrum := om.fft(signal)
     high := om.view(spectrum, {9}, {spectrum.shape[0]})
-    om.fill(&high, 0)
+    om.fill(high, 0)
     clean := om.fft(f64, spectrum, {.Inverse}, n = n)
 
     fmt.printf("First eight samples before filtering: %v\n", signal.data[:8])

@@ -5,7 +5,7 @@ package omat
 // proc groups like math.exp pick their overload.
 
 // t[i] = f(t[i]) for any procedure f, over any strides
-iapply_generic :: proc(t: ^Tensor($T, $N), f: $F) {
+iapply_generic :: proc(t: Tensor($T, $N), f: $F) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -17,7 +17,7 @@ iapply_generic :: proc(t: ^Tensor($T, $N), f: $F) {
 }
 
 // t[i] = f(t[i], arg) for any procedure f, over any strides
-iapply_generic_arg :: proc(t: ^Tensor($T, $N), f: $F, arg: T) {
+iapply_generic_arg :: proc(t: Tensor($T, $N), f: $F, arg: T) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -28,11 +28,11 @@ iapply_generic_arg :: proc(t: ^Tensor($T, $N), f: $F, arg: T) {
     }
 }
 
-iapply_ctx :: proc(t: ^Tensor($T, $N), f: proc(x: T) -> T) {
+iapply_ctx :: proc(t: Tensor($T, $N), f: proc(x: T) -> T) {
     iapply_generic(t, f)
 }
 
-iapply_ctx_1arg :: proc(t: ^Tensor($T, $N), f: proc(x: T, arg: T) -> T, arg: T) {
+iapply_ctx_1arg :: proc(t: Tensor($T, $N), f: proc(x: T, arg: T) -> T, arg: T) {
     iapply_generic_arg(t, f, arg)
 }
 
@@ -44,7 +44,7 @@ iapply :: proc {
 @(require_results)
 apply_ctx :: proc(t: Tensor($T, $N), f: proc(x: T) -> T, allocator := context.allocator) -> Tensor(T, N) {
     res := tensor_copy(t, allocator)
-    iapply_generic(&res, f)
+    iapply_generic(res, f)
     return res
 }
 
@@ -56,7 +56,7 @@ apply_ctx_1arg :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, N) {
     res := tensor_copy(t, allocator)
-    iapply_generic_arg(&res, f, arg)
+    iapply_generic_arg(res, f, arg)
     return res
 }
 
@@ -65,12 +65,12 @@ apply :: proc {
     apply_ctx_1arg,
 }
 
-iapply_ctxless_noargs :: proc(t: ^Tensor($T, $N), f: proc "contextless" (x: T) -> T) {
+iapply_ctxless_noargs :: proc(t: Tensor($T, $N), f: proc "contextless" (x: T) -> T) {
     iapply_generic(t, f)
 }
 
 iapply_ctxless_1arg :: proc(
-    t: ^Tensor($T, $N),
+    t: Tensor($T, $N),
     f: proc "contextless" (x: T, arg: T) -> T,
     arg: T,
 ) {
@@ -89,7 +89,7 @@ apply_ctxless_noargs :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, N) {
     res := tensor_copy(t, allocator)
-    iapply_generic(&res, f)
+    iapply_generic(res, f)
     return res
 }
 
@@ -101,7 +101,7 @@ apply_ctxless_1arg :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, N) {
     res := tensor_copy(t, allocator)
-    iapply_generic_arg(&res, f, arg)
+    iapply_generic_arg(res, f, arg)
     return res
 }
 

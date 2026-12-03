@@ -49,15 +49,15 @@ braket_and_overlap_orthonormalization :: proc(t: ^testing.T) {
     // an overlap S = 1 + Q, Hermitian positive definite, applied to the rows
     Q := random_hpd(complex128, ng)
     defer om.tensor_destroy(&Q)
-    om.imultiply(&Q, complex128(0.05))
+    om.imultiply(Q, complex128(0.05))
     dq := om.diagonal(Q)
-    om.iadd(&dq, complex128(1))
+    om.iadd(dq, complex128(1))
     Spsi := om.dot(psi, Q, transB = ob.Transpose.Trans) // rows: S psi_i, S Hermitian
     defer om.tensor_destroy(&Spsi)
     before := om.tensor_copy(psi)
     defer om.tensor_destroy(&before)
 
-    testing.expect_value(t, om.iorthonormalize_overlap(&psi, &Spsi), om.LinalgError.None)
+    testing.expect_value(t, om.iorthonormalize_overlap(psi, Spsi), om.LinalgError.None)
     O := om.braket(psi, Spsi)
     defer om.tensor_destroy(&O)
     I := om.identity(complex128, nb)
@@ -78,7 +78,7 @@ braket_and_overlap_orthonormalization :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&parent)
     block := om.view(parent, {1, 2}, {5, ng + 2})
     om.assign(block, before)
-    testing.expect_value(t, om.iorthonormalize_overlap(&block, &block), om.LinalgError.None)
+    testing.expect_value(t, om.iorthonormalize_overlap(block, block), om.LinalgError.None)
     G := om.braket(block, block)
     defer om.tensor_destroy(&G)
     testing.expect(t, om.allclose(G, I, 0, 1e-12))
@@ -86,10 +86,10 @@ braket_and_overlap_orthonormalization :: proc(t: ^testing.T) {
     // linearly dependent rows
     dep := om.zeros(complex128, [2]int{2, 3})
     defer om.tensor_destroy(&dep)
-    om.fill(&dep, 1)
+    om.fill(dep, 1)
     testing.expect_value(
         t,
-        om.iorthonormalize_overlap(&dep, &dep),
+        om.iorthonormalize_overlap(dep, dep),
         om.LinalgError.Not_Positive_Definite,
     )
 }
@@ -124,12 +124,12 @@ residuals_and_broadcasting :: proc(t: ^testing.T) {
     // one pass: y = alpha x + beta y, on views too
     y := om.tensor_copy(Hpsi)
     defer om.tensor_destroy(&y)
-    om.iaxpby(&y, complex128(2), Spsi, complex128(-1))
+    om.iaxpby(y, complex128(2), Spsi, complex128(-1))
     for x, i in y.data {
         testing.expect(t, abs(x - (2 * Spsi.data[i] - Hpsi.data[i])) < 1e-14)
     }
     yr := om.view_row(y, 1)
-    om.iaxpy(&yr, complex128(1i), om.view_row(Hpsi, 1))
+    om.iaxpy(yr, complex128(1i), om.view_row(Hpsi, 1))
     testing.expect(
         t,
         abs(
@@ -211,9 +211,9 @@ rayleigh_ritz :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&H)
     Q := random_hpd(complex128, ng)
     defer om.tensor_destroy(&Q)
-    om.imultiply(&Q, complex128(0.05))
+    om.imultiply(Q, complex128(0.05))
     dq := om.diagonal(Q)
-    om.iadd(&dq, complex128(1)) // S = 1 + Q
+    om.iadd(dq, complex128(1)) // S = 1 + Q
     psi := om.randn(complex128, [2]int{ng, ng})
     defer om.tensor_destroy(&psi)
 

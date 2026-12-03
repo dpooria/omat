@@ -57,7 +57,7 @@ dot_vv :: proc(x: Tensor($T, 1), y: Tensor(T, 1), conjugate := false) -> T {
 bdot_mv_alpha_beta :: proc(
     A: Tensor($T, 2),
     x: Tensor(T, 1),
-    y: ^Tensor(T, 1),
+    y: Tensor(T, 1),
     alpha, beta: T,
     trans := ob.Transpose.NoTrans,
 ) {
@@ -113,7 +113,7 @@ bdot_mv_alpha_beta :: proc(
 bdot_mv_alpha :: proc(
     A: Tensor($T, 2),
     x: Tensor(T, 1),
-    y: ^Tensor(T, 1),
+    y: Tensor(T, 1),
     alpha: T,
     trans := ob.Transpose.NoTrans,
 ) {
@@ -123,7 +123,7 @@ bdot_mv_alpha :: proc(
 bdot_mv_default :: proc(
     A: Tensor($T, 2),
     x: Tensor(T, 1),
-    y: ^Tensor(T, 1),
+    y: Tensor(T, 1),
     trans := ob.Transpose.NoTrans,
 ) {
     bdot_mv_alpha_beta(A, x, y, T(1), T(0), trans)
@@ -151,7 +151,7 @@ dot_mv_alpha :: proc(
         shape[0] = A.shape[1]
     }
     y := zeros(T, shape, allocator)
-    bdot_mv(A, x, &y, alpha, trans)
+    bdot_mv(A, x, y, alpha, trans)
     return y
 }
 
@@ -208,7 +208,7 @@ is_gram_product :: proc(
 bdot_mm_alpha_beta :: proc(
     A: Tensor($T, 2),
     B: Tensor(T, 2),
-    C: ^Tensor(T, 2),
+    C: Tensor(T, 2),
     alpha, beta: T,
     transA := ob.Transpose.NoTrans,
     transB := ob.Transpose.NoTrans,
@@ -264,7 +264,7 @@ bdot_mm_alpha_beta :: proc(
     }
     lda, opA, _ := blas_matrix(A, real_op(T, transA))
     ldb, opB, _ := blas_matrix(B, real_op(T, transB))
-    ldc := ob.blasint(leading_dimension(C^))
+    ldc := ob.blasint(leading_dimension(C))
 
     // herk needs real alpha and, since it writes one triangle, beta = 0
     gram, trans := is_gram_product(A, B, opA, opB)
@@ -312,7 +312,7 @@ bdot_mm_alpha_beta :: proc(
 bdot_mm_alpha :: proc(
     A: Tensor($T, 2),
     B: Tensor(T, 2),
-    C: ^Tensor(T, 2),
+    C: Tensor(T, 2),
     alpha: T,
     transA := ob.Transpose.NoTrans,
     transB := ob.Transpose.NoTrans,
@@ -323,7 +323,7 @@ bdot_mm_alpha :: proc(
 bdot_mm_default :: proc(
     A: Tensor($T, 2),
     B: Tensor(T, 2),
-    C: ^Tensor(T, 2),
+    C: Tensor(T, 2),
     transA := ob.Transpose.NoTrans,
     transB := ob.Transpose.NoTrans,
 ) {
@@ -359,7 +359,7 @@ dot_mm_alpha :: proc(
         shape[1] = B.shape[0]
     }
     C := zeros(T, shape, allocator)
-    bdot_mm(A, B, &C, alpha, transA, transB)
+    bdot_mm(A, B, C, alpha, transA, transB)
     return C
 }
 

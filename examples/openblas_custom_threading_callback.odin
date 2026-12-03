@@ -53,12 +53,12 @@ run_jobs :: proc "c" (
 }
 
 measure :: proc(label: string, a, b: om.Tensor(f64, 2), output: ^om.Tensor(f64, 2)) {
-    om.bdot_mm(a, b, output)
+    om.bdot_mm(a, b, output^)
     callback_calls = 0
 
     start := time.tick_now()
     for _ in 0 ..< RUNS {
-        om.bdot_mm(a, b, output)
+        om.bdot_mm(a, b, output^)
     }
     elapsed := time.tick_since(start)
 

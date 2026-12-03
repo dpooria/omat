@@ -59,11 +59,11 @@ tensor_as_matrix :: proc {
 
 // Copy the data from odin matrix to the given tensor;
 // The data in result should be already allocated and it will be be overridden.
-bmatrix_as_tensor :: proc(m: matrix[$NROWS, $NCOLS]$T, result: ^Tensor(T, 2)) {
+bmatrix_as_tensor :: proc(m: matrix[$NROWS, $NCOLS]$T, result: Tensor(T, 2)) {
     // TODO: do omat.loop or some pointer magic
     for i in 0 ..< NROWS {
         for j in 0 ..< NCOLS {
-            at(result^, i, j)^ = m[i, j]
+            at(result, i, j)^ = m[i, j]
         }
     }
 }
@@ -75,7 +75,7 @@ matrix_as_tensor :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, 2) {
     t := zeros(T, [2]int{NROWS, NCOLS}, allocator)
-    bmatrix_as_tensor(m, &t)
+    bmatrix_as_tensor(m, t)
     return t
 }
 

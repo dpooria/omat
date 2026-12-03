@@ -28,7 +28,7 @@ views_in_place_lapack :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&pa)
     pb, Bv := embedded(B)
     defer om.tensor_destroy(&pb)
-    err := om.isolve(&Av, &Bv)
+    err := om.isolve(Av, Bv)
     testing.expect_value(t, err, om.LinalgError.None)
     for i in 0 ..< 3 {
         x := om.tensor_copy(om.view_row(Bv, i))
@@ -40,7 +40,7 @@ views_in_place_lapack :: proc(t: ^testing.T) {
     // inverse and Cholesky in place on blocks
     pi, Ai := embedded(A)
     defer om.tensor_destroy(&pi)
-    testing.expect_value(t, om.iinv(&Ai), om.LinalgError.None)
+    testing.expect_value(t, om.iinv(Ai), om.LinalgError.None)
     I := om.dot(A, Ai)
     defer om.tensor_destroy(&I)
     testing.expect(t, abs(om.trace(I) - n) < 1e-10)
@@ -50,13 +50,13 @@ views_in_place_lapack :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&H)
     ph, Hv := embedded(H)
     defer om.tensor_destroy(&ph)
-    testing.expect_value(t, om.iinv(&Hv, .Positive_Definite), om.LinalgError.None)
+    testing.expect_value(t, om.iinv(Hv, .Positive_Definite), om.LinalgError.None)
     IH := om.dot(H, Hv)
     defer om.tensor_destroy(&IH)
     testing.expect(t, abs(om.sum(IH) - n) < 1e-10)
     pl, Lv := embedded(H)
     defer om.tensor_destroy(&pl)
-    testing.expect_value(t, om.icholesky(&Lv), om.LinalgError.None)
+    testing.expect_value(t, om.icholesky(Lv), om.LinalgError.None)
     LLh := om.dot(Lv, Lv, transB = ob.Transpose.ConjTrans)
     defer om.tensor_destroy(&LLh)
     testing.expect(t, om.allclose(LLh, H, rtol = 0, atol = 1e-10))
@@ -64,7 +64,7 @@ views_in_place_lapack :: proc(t: ^testing.T) {
     // factor solves with a Cholesky factor held in a view
     pc, Cv := embedded(B)
     defer om.tensor_destroy(&pc)
-    om.icho_solve(Lv, &Cv)
+    om.icho_solve(Lv, Cv)
     for i in 0 ..< 3 {
         x := om.tensor_copy(om.view_row(Cv, i))
         defer om.tensor_destroy(&x)
@@ -72,8 +72,8 @@ views_in_place_lapack :: proc(t: ^testing.T) {
     }
     pt, Tv := embedded(B)
     defer om.tensor_destroy(&pt)
-    om.idot_triangular(Lv, &Tv)
-    om.isolve_triangular(Lv, &Tv)
+    om.idot_triangular(Lv, Tv)
+    om.isolve_triangular(Lv, Tv)
     testing.expect(t, om.allclose(Tv, B, rtol = 0, atol = 1e-10))
 
     // a strided right-hand side: solve works on a contiguous copy of it
@@ -104,7 +104,7 @@ views_eigen_and_svd_outputs :: proc(t: ^testing.T) {
     w2 := om.view_row(om.transpose_view(om.ireshape(pw, [2]int{3, 2})), 1) // stride 2, length 3
     ph, Hv := embedded(H)
     defer om.tensor_destroy(&ph)
-    testing.expect_value(t, om.ieigh(&Hv, &w2, &V, 1), om.LinalgError.None)
+    testing.expect_value(t, om.ieigh(Hv, w2, &V, 1), om.LinalgError.None)
     wall, _ := om.eigvalsh(H)
     defer om.tensor_destroy(&wall)
     for i in 0 ..< 3 {
@@ -123,7 +123,7 @@ views_eigen_and_svd_outputs :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&wg)
     Vg := om.zeros(complex128, [2]int{n, n})
     defer om.tensor_destroy(&Vg)
-    testing.expect_value(t, om.ieigh(&Av, &Bv, &wg, &Vg), om.LinalgError.None)
+    testing.expect_value(t, om.ieigh(Av, Bv, wg, &Vg), om.LinalgError.None)
     wgall, _ := om.eigvalsh(H, S)
     defer om.tensor_destroy(&wgall)
     expect_close(t, wg.data, wgall.data, 1e-10)
@@ -138,7 +138,7 @@ views_eigen_and_svd_outputs :: proc(t: ^testing.T) {
     pve := om.zeros(complex128, [2]int{4, 7})
     defer om.tensor_destroy(&pve)
     Ve := om.view(pve, {0, 3}, {4, 7})
-    testing.expect_value(t, om.ieig(&Ge, &we, &Ve), om.LinalgError.None)
+    testing.expect_value(t, om.ieig(Ge, we, &Ve), om.LinalgError.None)
     for i in 0 ..< 4 {
         v := om.tensor_copy(om.view_row(Ve, i))
         defer om.tensor_destroy(&v)
@@ -158,7 +158,7 @@ views_eigen_and_svd_outputs :: proc(t: ^testing.T) {
     pvh := om.zeros(f64, [2]int{3, 5})
     defer om.tensor_destroy(&pvh)
     Vh := om.view(pvh, {0, 2}, {3, 5})
-    testing.expect_value(t, om.isvd(&Mv, &s, &U, &Vh), om.LinalgError.None)
+    testing.expect_value(t, om.isvd(Mv, s, &U, &Vh), om.LinalgError.None)
     US := om.tensor_copy(U)
     defer om.tensor_destroy(&US)
     for i in 0 ..< 5 {
@@ -175,7 +175,7 @@ views_eigen_and_svd_outputs :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&psi)
     pp, Pv := embedded(psi)
     defer om.tensor_destroy(&pp)
-    om.iorthonormalize(&Pv)
+    om.iorthonormalize(Pv)
     Gr := om.dot(Pv, Pv, transB = ob.Transpose.ConjTrans)
     defer om.tensor_destroy(&Gr)
     testing.expect(t, abs(om.trace(Gr) - 3) < 1e-12)
@@ -231,7 +231,7 @@ views_read_only_linalg :: proc(t: ^testing.T) {
     testing.expect(t, om.is_hermitian(om.transpose_view(Hv)))
 
     // triangles of a view
-    om.itril(&Hv)
+    om.itril(Hv)
     testing.expect_value(t, om.atv(Hv, 0, 3), 0)
     testing.expect_value(t, om.atv(ph, 2, 5), 0) // margin
     testing.expect_value(t, om.atv(Hv, 3, 0), om.atv(H, 3, 0))
@@ -274,7 +274,7 @@ views_blas_and_einsum :: proc(t: ^testing.T) {
     pc := om.ones(complex128, [2]int{7, 6})
     defer om.tensor_destroy(&pc)
     Cv := om.view(pc, {1, 2}, {6, 5})
-    om.bdot_mm(om.transpose_view(A), B, &Cv, 2, 0.5)
+    om.bdot_mm(om.transpose_view(A), B, Cv, 2, 0.5)
     AtB := om.dot(A, B, ob.Transpose.Trans)
     defer om.tensor_destroy(&AtB)
     for i in 0 ..< 5 {
@@ -288,7 +288,7 @@ views_blas_and_einsum :: proc(t: ^testing.T) {
     E := om.zeros(complex128, [2]int{5, 9})
     defer om.tensor_destroy(&E)
     Ev := om.view(E, {0, 4}, {5, 9}) // 5 x 5, not contiguous
-    om.beinsum("ij,ik->jk", A, A, &Ev) // gemm path: A^T A
+    om.beinsum("ij,ik->jk", A, A, Ev) // gemm path: A^T A
     AtA := om.dot(A, A, ob.Transpose.Trans)
     defer om.tensor_destroy(&AtA)
     testing.expect(t, om.allclose(Ev, AtA, rtol = 0, atol = 1e-12))
@@ -297,7 +297,7 @@ views_blas_and_einsum :: proc(t: ^testing.T) {
     diag := om.zeros(complex128, [2]int{5, 2})
     defer om.tensor_destroy(&diag)
     dv := om.view_row(om.transpose_view(diag), 1) // stride 2
-    om.beinsum("ii->i", Ev, &dv) // loop path on a view into a strided vector
+    om.beinsum("ii->i", Ev, dv) // loop path on a view into a strided vector
     for i in 0 ..< 5 {
         testing.expect(t, abs(om.atv(dv, i) - om.atv(AtA, i, i)) < 1e-12)
     }

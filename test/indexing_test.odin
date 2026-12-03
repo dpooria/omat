@@ -50,10 +50,10 @@ gather_scatter :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&got)
     expect_close(t, got.data, []f64{4, 2, 5}, 0)
 
-    om.scatter(&dst, src, index)
+    om.scatter(dst, src, index)
     expect_close(t, dst.data, []f64{1, 4, 1, 1, 5, 1}, 0)
 
-    om.scatter_add(&dst, src, index)
+    om.scatter_add(dst, src, index)
     expect_close(t, dst.data, []f64{1, 10, 1, 1, 10, 1}, 0)
 
     om.gather_into(got, dst, index)
@@ -73,9 +73,9 @@ gather_scatter_views :: proc(t: ^testing.T) {
     om.at(c, 2)^ = 4
     index := []int{1, 2, 1}
 
-    om.scatter(&box, c, index)
+    om.scatter(box, c, index)
     expect_close(t, grid.data, []f64{0, 0, 4, 0, 0, 5, 0, 0}, 0)
-    om.scatter_add(&box, c, index)
+    om.scatter_add(box, c, index)
     expect_close(t, grid.data, []f64{0, 0, 10, 0, 0, 10, 0, 0}, 0)
 
     got := om.gather(box, []int{2, 0, 1})

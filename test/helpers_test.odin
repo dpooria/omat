@@ -55,10 +55,10 @@ helpers_matrix_checks :: proc(t: ^testing.T) {
         x = complex(f64(i), f64(i % 3))
     }
     blk := om.view(Z, {1, 1}, {4, 4})
-    om.fill_hermitian(&blk, from = .Upper)
+    om.fill_hermitian(blk, from = .Upper)
     testing.expect_value(t, om.atv(blk, 2, 0), conj(om.atv(blk, 0, 2)))
     testing.expect_value(t, om.atv(Z, 0, 3), complex(3.0, 0.0)) // outside the view
-    om.fill_hermitian(&blk, from = .Lower)
+    om.fill_hermitian(blk, from = .Lower)
     testing.expect_value(t, om.atv(blk, 0, 1), conj(om.atv(blk, 1, 0)))
 
     // complex from real slices
@@ -116,14 +116,14 @@ helpers_kernels_directly :: proc(t: ^testing.T) {
     py := om.ones(f64, [2]int{3, 2})
     defer om.tensor_destroy(&py)
     y := om.view_row(om.transpose_view(py), 0) // stride 2
-    om.bdot_mv(A, x, &y, 3.0, 2.0)
+    om.bdot_mv(A, x, y, 3.0, 2.0)
     Ax := om.dot(A, x)
     defer om.tensor_destroy(&Ax)
     for i in 0 ..< 3 {
         testing.expect(t, abs(om.atv(y, i) - (3 * Ax.data[i] + 2)) < 1e-12)
     }
     testing.expect_value(t, om.atv(py, 0, 1), 1.0)
-    om.bdot_mv(A, x, &y, ob.Transpose.NoTrans)
+    om.bdot_mv(A, x, y, ob.Transpose.NoTrans)
     testing.expect(t, abs(om.atv(y, 2) - Ax.data[2]) < 1e-12)
 }
 

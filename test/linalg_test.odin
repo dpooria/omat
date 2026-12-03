@@ -115,7 +115,7 @@ linalg_lstsq_pinv :: proc(t: ^testing.T) {
     testing.expect_value(t, rank, n)
     r := om.dot(A, x)
     defer om.tensor_destroy(&r)
-    om.isubtract(&r, b)
+    om.isubtract(r, b)
     g := om.dot(r, A)
     defer om.tensor_destroy(&g)
     for v in g.data {

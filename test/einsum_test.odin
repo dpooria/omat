@@ -96,7 +96,7 @@ einsum_permuted :: proc(t: ^testing.T) {
     // accumulate: C = 2 C + 0.5 einsum
     want := om.multiply(C, 2.5)
     defer om.tensor_destroy(&want)
-    om.beinsum("ajb,bjc->bca", A, B, &C, alpha = 0.5, beta = 2)
+    om.beinsum("ajb,bjc->bca", A, B, C, alpha = 0.5, beta = 2)
     testing.expect(t, om.allclose(C, want, rtol = 0, atol = 1e-12))
 }
 
@@ -186,7 +186,7 @@ linalg_triangles :: proc(t: ^testing.T) {
         defer om.tensor_destroy(&want)
         expect_close(t, row(X, i), want.data, 1e-12)
     }
-    om.isolve_triangular(H, &X)
+    om.isolve_triangular(H, X)
     expect_close(t, X.data, B.data, 1e-10)
 }
 

@@ -231,7 +231,7 @@ mean_axis :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, N - 1) {
     res := reduce_axis(t, axis, .Sum, allocator)
-    idivide(&res, T(f64(t.shape[axis])))
+    idivide(res, T(f64(t.shape[axis])))
     return res
 }
 

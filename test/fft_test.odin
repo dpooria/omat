@@ -231,7 +231,7 @@ fft_into_strided :: proc(t: ^testing.T) {
     defer destroy_layouts(&layouts)
     parent := om.zeros(complex128, [2]int{8, 6})
     defer om.tensor_destroy(&parent)
-    om.fill(&parent, 99)
+    om.fill(parent, 99)
     output := om.transpose_view(om.view(parent, {1, 1}, {7, 5}))
     want := om.fft(x, norm = .Ortho)
     defer om.tensor_destroy(&want)

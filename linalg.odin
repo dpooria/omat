@@ -42,9 +42,9 @@ lapack_error :: proc(info: ob.blasint, failure: LinalgError) -> LinalgError {
 // Cholesky-factors A as LAPACK sees it (conj(A) = U^H U, where U read row-major is our L) if kind
 // allows. With Detect, A is left unchanged when it turns out not to be positive definite.
 @(private)
-try_cholesky :: proc(A: ^Tensor($T, 2), kind: MatrixKind) -> (factored: bool, err: LinalgError) {
+try_cholesky :: proc(A: Tensor($T, 2), kind: MatrixKind) -> (factored: bool, err: LinalgError) {
     n := A.shape[0]
-    N, lda := ob.blasint(n), ob.blasint(leading_dimension(A^))
+    N, lda := ob.blasint(n), ob.blasint(leading_dimension(A))
     diagonal_step := A.strides[0] + A.strides[1]
     switch kind {
     case .General:
@@ -53,7 +53,7 @@ try_cholesky :: proc(A: ^Tensor($T, 2), kind: MatrixKind) -> (factored: bool, er
         info := ob.potrf(.ColMajor, .Upper, N, raw_data(A.data), lda)
         return info == 0, lapack_error(info, .Not_Positive_Definite)
     case .Detect:
-        if !is_hermitian(A^) {
+        if !is_hermitian(A) {
             return false, .None
         }
         diagonal := make([]T, n)
@@ -75,10 +75,10 @@ try_cholesky :: proc(A: ^Tensor($T, 2), kind: MatrixKind) -> (factored: bool, er
 }
 
 // Replaces A with its inverse. Prefer solve when the inverse is only multiplied with vectors.
-iinv :: proc(A: ^Tensor($T, 2), kind := MatrixKind.General) -> LinalgError {
-    assert_bound(is_square(A^), "inv: A must be square")
+iinv :: proc(A: Tensor($T, 2), kind := MatrixKind.General) -> LinalgError {
+    assert_bound(is_square(A), "inv: A must be square")
     n := A.shape[0]
-    N, lda := ob.blasint(n), ob.blasint(leading_dimension(A^))
+    N, lda := ob.blasint(n), ob.blasint(leading_dimension(A))
     a := raw_data(A.data)
 
     factored, err := try_cholesky(A, kind)
@@ -112,14 +112,14 @@ inv :: proc(
     LinalgError,
 ) {
     Ainv := tensor_copy(A, allocator)
-    err := iinv(&Ainv, kind)
+    err := iinv(Ainv, kind)
     return Ainv, err
 }
 
 // Replaces a Hermitian positive definite A with the lower triangular L of A = L L^H.
-icholesky :: proc(A: ^Tensor($T, 2)) -> LinalgError {
-    assert_bound(is_square(A^), "cholesky: A must be square")
-    N, lda := ob.blasint(A.shape[0]), ob.blasint(leading_dimension(A^))
+icholesky :: proc(A: Tensor($T, 2)) -> LinalgError {
+    assert_bound(is_square(A), "cholesky: A must be square")
+    N, lda := ob.blasint(A.shape[0]), ob.blasint(leading_dimension(A))
     // LAPACK sees conj(A) and factors it as U^H U; U read row-major is L
     info := ob.potrf(.ColMajor, .Upper, N, raw_data(A.data), lda)
     itril(A)
@@ -129,7 +129,7 @@ icholesky :: proc(A: ^Tensor($T, 2)) -> LinalgError {
 @(require_results)
 cholesky :: proc(A: Tensor($T, 2), allocator := context.allocator) -> (Tensor(T, 2), LinalgError) {
     L := tensor_copy(A, allocator)
-    err := icholesky(&L)
+    err := icholesky(L)
     return L, err
 }
 
@@ -137,7 +137,7 @@ cholesky :: proc(A: Tensor($T, 2), allocator := context.allocator) -> (Tensor(T,
 
 // C[i, j] = <a_i|b_j> = sum_g conj(a[i, g]) b[j, g] for the rows of A and B, into C
 // herk does it when A and B are the same tensor.
-bbraket :: proc(A, B: Tensor($T, 2), C: ^Tensor(T, 2)) {
+bbraket :: proc(A, B: Tensor($T, 2), C: Tensor(T, 2)) {
     assertf_bound(
         A.shape[1] == B.shape[1],
         "braket: rows of A and B differ in length %v(A) != %v(B)",
@@ -164,7 +164,7 @@ bbraket :: proc(A, B: Tensor($T, 2), C: ^Tensor(T, 2)) {
 @(require_results)
 braket :: proc(A, B: Tensor($T, 2), allocator := context.allocator) -> Tensor(T, 2) {
     C := zeros(T, [2]int{A.shape[0], B.shape[0]}, allocator)
-    bbraket(A, B, &C)
+    bbraket(A, B, C)
     return C
 }
 
@@ -172,7 +172,7 @@ braket :: proc(A, B: Tensor($T, 2), allocator := context.allocator) -> Tensor(T,
 // of Spsi = S psi, which are transformed alike: Cholesky orthonormalization.
 // Pass psi twice for S = 1 (then it is a Cholesky QR).
 // Rows keep the Gram-Schmidt order. Not_Positive_Definite when the rows are linearly dependent.
-iorthonormalize_overlap :: proc(psi, Spsi: ^Tensor($T, 2)) -> LinalgError {
+iorthonormalize_overlap :: proc(psi, Spsi: Tensor($T, 2)) -> LinalgError {
     assertf_bound(
         psi.shape == Spsi.shape,
         "orthonormalize_overlap: psi and S psi differ in shape; %v != %v",
@@ -183,13 +183,13 @@ iorthonormalize_overlap :: proc(psi, Spsi: ^Tensor($T, 2)) -> LinalgError {
     // M = psi (S psi)^H = conj(O) with O the overlap matrix; with M = L L^H, L^-1 psi is orthonormal
     M := zeros(T, [2]int{k, k})
     defer tensor_destroy(&M)
-    bdot_mm(psi^, Spsi^, &M, ob.Transpose.NoTrans, ob.Transpose.ConjTrans)
-    err := icholesky(&M)
+    bdot_mm(psi, Spsi, M, ob.Transpose.NoTrans, ob.Transpose.ConjTrans)
+    err := icholesky(M)
     if err != nil {
         return err
     }
     K, N := ob.blasint(k), ob.blasint(psi.shape[1])
-    targets := [2]^Tensor(T, 2){psi, Spsi}
+    targets := [2]Tensor(T, 2){psi, Spsi}
     for target, i in targets {
         if i == 1 && raw_data(Spsi.data) == raw_data(psi.data) {
             break
@@ -206,7 +206,7 @@ iorthonormalize_overlap :: proc(psi, Spsi: ^Tensor($T, 2)) -> LinalgError {
             raw_data(M.data),
             K,
             raw_data(target.data),
-            ob.blasint(leading_dimension(target^)),
+            ob.blasint(leading_dimension(target)),
         )
     }
     return .None
@@ -216,7 +216,7 @@ iorthonormalize_overlap :: proc(psi, Spsi: ^Tensor($T, 2)) -> LinalgError {
 
 // Replaces the rows of psi (nrows <= ncols of them) with an orthonormal basis of their span, so that row
 // i combines only rows 0 ..< i + 1, as in Gram-Schmidt but with Householder stability.
-iorthonormalize :: proc(psi: ^Tensor($T, 2)) {
+iorthonormalize :: proc(psi: Tensor($T, 2)) {
     nrows, ncols := psi.shape[0], psi.shape[1]
     assertf_bound(
         nrows <= ncols,
@@ -229,7 +229,7 @@ iorthonormalize :: proc(psi: ^Tensor($T, 2)) {
 
     // LAPACK sees psi^T = Q R and builds Q in place, whose columns are our rows
     a, K, N := raw_data(psi.data), ob.blasint(nrows), ob.blasint(ncols)
-    lda := ob.blasint(leading_dimension(psi^))
+    lda := ob.blasint(leading_dimension(psi))
     info := ob.geqrf(.ColMajor, N, K, a, lda, raw_data(tau))
     assert(info == 0, "orthonormalize: invalid argument")
     info = ob.ungqr(.ColMajor, N, K, K, a, lda, raw_data(tau))
@@ -239,7 +239,7 @@ iorthonormalize :: proc(psi: ^Tensor($T, 2)) {
 @(require_results)
 orthonormalize :: proc(psi: Tensor($T, 2), allocator := context.allocator) -> Tensor(T, 2) {
     Q := tensor_copy(psi, allocator)
-    iorthonormalize(&Q)
+    iorthonormalize(Q)
     return Q
 }
 

@@ -36,7 +36,7 @@ loop_plans :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&E)
     testing.expect_value(t, om.plan_loop(E.shape, E.strides).rows, 0)
     testing.expect_value(t, om.sum(E), 0)
-    om.iadd(&E, 1)
+    om.iadd(E, 1)
 }
 
 @(test)
@@ -115,10 +115,10 @@ apply_on_views :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&r4)
     testing.expect(t, abs(om.atv(r4, 2, 1) - om.atv(A, 2, 1) * om.atv(A, 2, 1)) < 1e-15)
 
-    om.iapply(&L.boxed, twice)
-    om.iapply(&L.boxed, shift, -1.0)
-    om.iapply_ctxless(&L.transposed, abs_f64)
-    om.iapply_ctxless(&L.transposed, math.pow_f64, 1.0)
+    om.iapply(L.boxed, twice)
+    om.iapply(L.boxed, shift, -1.0)
+    om.iapply_ctxless(L.transposed, abs_f64)
+    om.iapply_ctxless(L.transposed, math.pow_f64, 1.0)
     testing.expect_value(t, om.atv(L.boxed, 1, 2), 2 * om.atv(A, 1, 2) - 1)
     testing.expect_value(t, om.atv(L.transposed, 1, 2), abs(om.atv(A, 1, 2)))
     testing.expect_value(t, om.atv(L.parent, 0, 0), 0)
@@ -164,9 +164,9 @@ creation_and_fills :: proc(t: ^testing.T) {
     A := om.zeros(f64, [2]int{4, 4})
     defer om.tensor_destroy(&A)
     inner := om.view(A, {1, 1}, {3, 3})
-    om.fill(&inner, 5)
+    om.fill(inner, 5)
     testing.expect_value(t, om.sum(A), 20.0)
-    om.fill_randu(&inner)
+    om.fill_randu(inner)
     for i in 0 ..< 2 {
         for j in 0 ..< 2 {
             x := om.atv(inner, i, j)
@@ -175,12 +175,12 @@ creation_and_fills :: proc(t: ^testing.T) {
     }
     testing.expect_value(t, om.atv(A, 0, 0), 0)
     column := om.view_row(om.transpose_view(A), 3)
-    om.fill_randn(&column)
+    om.fill_randn(column)
     testing.expect_value(t, om.atv(A, 1, 2), om.atv(inner, 0, 1))
 
     Z := om.zeros(complex128, [1]int{1000})
     defer om.tensor_destroy(&Z)
-    om.fill_randn(&Z)
+    om.fill_randn(Z)
     m := om.mean(Z)
     testing.expect(t, abs(m) < 0.2)
     testing.expect(t, abs(real(om.var(Z)) - 2) < 0.3) // both parts standard normal
@@ -194,7 +194,7 @@ creation_and_fills :: proc(t: ^testing.T) {
 
     B := om.zeros(i32, [1]int{50})
     defer om.tensor_destroy(&B)
-    om.fill_randu(&B)
+    om.fill_randu(B)
     testing.expect(t, om.max(B) <= 1 && om.min(B) >= 0)
 }
 
@@ -241,7 +241,7 @@ tensor_copies_reshapes_and_slices :: proc(t: ^testing.T) {
     // rank-0 tensors hold one value
     S := om.zeros(f32, [0]int{})
     defer om.tensor_destroy(&S)
-    om.fill(&S, 2)
+    om.fill(S, 2)
     testing.expect(t, abs(om.sum(S) - 2) < 1e-12)
     testing.expect_value(t, len(S.data), 1)
 }

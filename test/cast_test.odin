@@ -75,7 +75,7 @@ cast_matrix_as_tensor :: proc(t: ^testing.T) {
     m[0, 2] = 6.0
     testing.expect(t, om.atv(a, 0, 2) != m[0, 2])
 
-    om.bmatrix_as_tensor(m, &a)
+    om.bmatrix_as_tensor(m, a)
     for i in 0 ..< N {
         for j in 0 ..< M {
             testing.expect(t, om.atv(a, i, j) == m[i, j])

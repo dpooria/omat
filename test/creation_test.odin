@@ -14,7 +14,7 @@ zeros_ones_and_fill :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&one_tensor)
     testing.expect_value(t, one_tensor.data[1], 1)
 
-    om.fill(&one_tensor, 9)
+    om.fill(one_tensor, 9)
     testing.expect_value(t, one_tensor.data[1], 9)
 }
 

@@ -118,7 +118,7 @@ tensor_niceties :: proc(t: ^testing.T) {
     testing.expect_value(t, om.max(c), 2.0)
     testing.expect_value(t, om.atv(c, 1, 1), 0.0)
     boxv := om.view(A, {1, 1}, {3, 3})
-    om.iclip(&boxv, 0, 1)
+    om.iclip(boxv, 0, 1)
     testing.expect_value(t, om.atv(A, 2, 2), 1.0)
     testing.expect_value(t, om.atv(A, 0, 0), -5.0)
     B := om.tensor_copy(A)

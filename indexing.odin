@@ -216,21 +216,21 @@ gather :: proc(src: Tensor($T, $N), index: []int, allocator := context.allocator
 }
 
 // dst[index[g]] = src[g], other elements untouched (zero the dst first for a fresh transform)
-scatter :: proc(dst: ^Tensor($T, $N), src: Tensor(T, 1), index: []int) {
+scatter :: proc(dst: Tensor($T, $N), src: Tensor(T, 1), index: []int) {
     assert_bound(src.shape[0] == len(index), "scatter: one index per src")
-    contiguous := is_contiguous(dst^)
+    contiguous := is_contiguous(dst)
     step := src.strides[0]
     for flat, g in index {
-        dst.data[grid_offset(dst^, flat, contiguous)] = src.data[g * step]
+        dst.data[grid_offset(dst, flat, contiguous)] = src.data[g * step]
     }
 }
 
 // dst[index[g]] += src[g]; repeated indices accumulate
-scatter_add :: proc(dst: ^Tensor($T, $N), src: Tensor(T, 1), index: []int) {
+scatter_add :: proc(dst: Tensor($T, $N), src: Tensor(T, 1), index: []int) {
     assert_bound(src.shape[0] == len(index), "scatter_add: one index per src")
-    contiguous := is_contiguous(dst^)
+    contiguous := is_contiguous(dst)
     step := src.strides[0]
     for flat, g in index {
-        dst.data[grid_offset(dst^, flat, contiguous)] += src.data[g * step]
+        dst.data[grid_offset(dst, flat, contiguous)] += src.data[g * step]
     }
 }

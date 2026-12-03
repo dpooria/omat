@@ -109,7 +109,7 @@ f32_dot_mv :: proc(t: ^testing.T) {
 
     I := om.identity(f32, 6)
     defer om.tensor_destroy(&I)
-    om.imultiply(f32(5.0), &I)
+    om.imultiply(f32(5.0), I)
     b := om.zeros(f32, [1]int{6})
     defer om.tensor_destroy(&b)
     b.data[0] = 3.0
@@ -185,14 +185,14 @@ complex64_dot_mv :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(y, 2), 12.0 + 20.0i)
 
     // [-6. -16.j , 10.4+40.8j, 24. -40.j ]
-    om.bdot_mv_alpha(a, x, &y, 2.0, .ConjNoTrans)
+    om.bdot_mv_alpha(a, x, y, 2.0, .ConjNoTrans)
     testing.expect_value(t, om.atv(y, 0), -6.0 - 16.0i)
     testing.expect_value(t, om.atv(y, 1), 10.4 + 40.8i)
     testing.expect_value(t, om.atv(y, 2), 24.0 - 40.0i)
 
     I := om.identity(complex64, 6)
     defer om.tensor_destroy(&I)
-    om.imultiply(complex64(5.0), &I)
+    om.imultiply(complex64(5.0), I)
     b := om.zeros(complex64, [1]int{6})
     defer om.tensor_destroy(&b)
     b.data[0] = 3.0
@@ -233,14 +233,14 @@ complex128_dot_mv :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(y, 2), 12.0 + 20.0i)
 
     // [-6. -16.j , 10.4+40.8j, 24. -40.j ]
-    om.bdot_mv_alpha(a, x, &y, 2.0, .ConjNoTrans)
+    om.bdot_mv_alpha(a, x, y, 2.0, .ConjNoTrans)
     testing.expect_value(t, om.atv(y, 0), -6.0 - 16.0i)
     testing.expect_value(t, om.atv(y, 1), 10.4 + 40.8i)
     testing.expect_value(t, om.atv(y, 2), 24.0 - 40.0i)
 
     I := om.identity(complex128, 6)
     defer om.tensor_destroy(&I)
-    om.imultiply(complex128(5.0), &I)
+    om.imultiply(complex128(5.0), I)
     b := om.zeros(complex128, [1]int{6})
     defer om.tensor_destroy(&b)
     b.data[0] = 3.0
@@ -291,7 +291,7 @@ f64_dot_mm :: proc(t: ^testing.T) {
     testing.expect(t, abs(om.atv(B, 1, 0) - 0.80) < eps)
     testing.expect(t, abs(om.atv(B, 1, 1) - 2.55) < eps)
 
-    om.ineg(&A)
+    om.ineg(A)
     C := om.dot_mm(A, B, alpha = 10.0, transA = ob.Transpose.Trans)
     defer om.tensor_destroy(&C)
     // [[ -4.  , -12.75], [ -5.1 , -16.1 ], [ -6.2 , -19.45], [ -7.3 , -22.8 ], [ -8.4 , -26.15]]
@@ -310,7 +310,7 @@ f64_dot_mm :: proc(t: ^testing.T) {
     // 2 x 2 @ 2 x 5 = 2 x 5
     om.itranspose(&C)
     testing.expect_value(t, C.shape, [2]int{2, 5})
-    om.bdot_mm(B, A, &C, alpha = 12.0, beta = -2.0)
+    om.bdot_mm(B, A, C, alpha = 12.0, beta = -2.0)
     // [[ 3.2 ,  4.08,  4.96,  5.84,  6.72], [10.2 , 12.88, 15.56, 18.24, 20.92]]
     testing.expect(t, abs(om.atv(C, 0, 0) - 3.2) < eps)
     testing.expect(t, abs(om.atv(C, 0, 1) - 4.08) < eps)
@@ -347,7 +347,7 @@ complex64_dot_mm :: proc(t: ^testing.T) {
     testing.expect(t, abs(om.atv(B, 1, 0) - complex(-0.5, -2.9)) < eps)
     testing.expect(t, abs(om.atv(B, 1, 1) - complex(2.0, -1.9)) < eps)
 
-    om.bdot_mm(A, A, &B, transB = ob.Transpose.ConjTrans)
+    om.bdot_mm(A, A, B, transB = ob.Transpose.ConjTrans)
     // [[3.6000001+1.847744e-08j, 2.1000001-2.500000e+00j], [2.1000001+2.500000e+00j, 3.1000001-4.619360e-09j]]
     testing.expect(t, abs(om.atv(B, 0, 0) - complex(3.6, 0.0)) < eps)
     testing.expect(t, abs(om.atv(B, 0, 1) - complex(2.1, -2.5)) < eps)
@@ -378,7 +378,7 @@ complex128_dot_mm :: proc(t: ^testing.T) {
     testing.expect(t, abs(om.atv(B, 1, 0) - complex(-0.5, -2.9)) < eps)
     testing.expect(t, abs(om.atv(B, 1, 1) - complex(2.0, -1.9)) < eps)
 
-    om.bdot_mm(A, A, &B, transB = ob.Transpose.ConjTrans)
+    om.bdot_mm(A, A, B, transB = ob.Transpose.ConjTrans)
     // [[3.6000001+1.847744e-08j, 2.1000001-2.500000e+00j], [2.1000001+2.500000e+00j, 3.1000001-4.619360e-09j]]
     testing.expect(t, abs(om.atv(B, 0, 0) - complex(3.6, 0.0)) < eps)
     testing.expect(t, abs(om.atv(B, 0, 1) - complex(2.1, -2.5)) < eps)
@@ -421,13 +421,13 @@ dot_gram_product :: proc(t: ^testing.T) {
 
     Z := om.zeros(complex128, [2]int{3, 5})
     defer om.tensor_destroy(&Z)
-    om.fill_randn(&Z)
+    om.fill_randn(Z)
     check(t, Z, .NoTrans, .ConjTrans)
     check(t, Z, .ConjTrans, .NoTrans)
 
     R := om.zeros(f64, [2]int{4, 2})
     defer om.tensor_destroy(&R)
-    om.fill_randn(&R)
+    om.fill_randn(R)
     check(t, R, .NoTrans, .Trans)
     check(t, R, .Trans, .NoTrans)
 }

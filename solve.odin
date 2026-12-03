@@ -7,7 +7,7 @@ import ob "openblas"
 
 // Solves A x = b for b a vector or for every row of B, with L from cholesky(A); x replaces b.
 // Only the lower triangle of L is read.
-icho_solve :: proc(L: Tensor($T, 2), B: ^Tensor(T, $M)) where M == 1 || M == 2 {
+icho_solve :: proc(L: Tensor($T, 2), B: Tensor(T, $M)) where M == 1 || M == 2 {
     assert_bound(is_square(L), "cho_solve: L must be square")
     n := L.shape[0]
     assertf_bound(
@@ -20,7 +20,7 @@ icho_solve :: proc(L: Tensor($T, 2), B: ^Tensor(T, $M)) where M == 1 || M == 2 {
     nrhs := ob.blasint(1 when M == 1 else B.shape[0])
     // LAPACK sees conj(A) = U^H U with U = L^T, so it solves for conj(x)
     iconjugate(B)
-    ldl, ldb := ob.blasint(leading_dimension(L)), ob.blasint(leading_dimension(B^))
+    ldl, ldb := ob.blasint(leading_dimension(L)), ob.blasint(leading_dimension(B))
     info := ob.potrs(.ColMajor, .Upper, N, nrhs, raw_data(L.data), ldl, raw_data(B.data), ldb)
     assert(info == 0, "cho_solve: invalid argument")
     iconjugate(B)
@@ -34,7 +34,7 @@ cho_solve :: proc(
 ) -> Tensor(T, M) where M == 1 ||
     M == 2 {
     X := tensor_copy(B, allocator)
-    icho_solve(L, &X)
+    icho_solve(L, X)
     return X
 }
 
@@ -42,7 +42,7 @@ cho_solve :: proc(
 // of B.
 isolve_triangular :: proc(
     A: Tensor($T, 2),
-    B: ^Tensor(T, $M),
+    B: Tensor(T, $M),
     uplo := ob.UpLo.Lower,
 ) where M == 1 ||
     M == 2 {
@@ -68,7 +68,7 @@ isolve_triangular :: proc(
         raw_data(A.data),
         ob.blasint(leading_dimension(A)),
         raw_data(B.data),
-        ob.blasint(leading_dimension(B^)),
+        ob.blasint(leading_dimension(B)),
     )
 }
 
@@ -81,18 +81,18 @@ solve_triangular :: proc(
 ) -> Tensor(T, M) where M == 1 ||
     M == 2 {
     X := tensor_copy(B, allocator)
-    isolve_triangular(A, &X, uplo)
+    isolve_triangular(A, X, uplo)
     return X
 }
 
 // Solves A x = b for b a vector or for every row of B, leaving the factors in A and x in B.
 isolve :: proc(
-    A: ^Tensor($T, 2),
-    B: ^Tensor(T, $M),
+    A: Tensor($T, 2),
+    B: Tensor(T, $M),
     kind := MatrixKind.General,
 ) -> LinalgError where M == 1 ||
     M == 2 {
-    assert_bound(is_square(A^), "solve: A must be square")
+    assert_bound(is_square(A), "solve: A must be square")
     n := A.shape[0]
     assertf_bound(
         B.shape[M - 1] == n,
@@ -106,7 +106,7 @@ isolve :: proc(
         return err
     }
     if factored {
-        icho_solve(A^, B)
+        icho_solve(A, B)
         return .None
     }
 
@@ -116,7 +116,7 @@ isolve :: proc(
     ipiv := make([]ob.blasint, n)
     defer delete(ipiv)
     a, lda, ldb :=
-        raw_data(A.data), ob.blasint(leading_dimension(A^)), ob.blasint(leading_dimension(B^))
+        raw_data(A.data), ob.blasint(leading_dimension(A)), ob.blasint(leading_dimension(B))
     err = lapack_error(ob.getrf(.ColMajor, N, N, a, lda, raw_data(ipiv)), .Singular)
     if err != nil {
         return err
@@ -139,6 +139,6 @@ solve :: proc(
     factors := tensor_copy(A)
     defer tensor_destroy(&factors)
     X := tensor_copy(B, allocator)
-    err := isolve(&factors, &X, kind)
+    err := isolve(factors, X, kind)
     return X, err
 }

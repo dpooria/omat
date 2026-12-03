@@ -11,11 +11,11 @@ import ob "openblas"
 // Destroys A. U and Vh are both nil (singular values only), (m, k) and (k, n) for the reduced
 // decomposition, or (m, m) and (n, n) for the full one.
 isvd :: proc(
-    A: ^Tensor($T, 2),
-    s: ^Tensor(intrinsics.type_elem_type(T), 1),
+    A: Tensor($T, 2),
+    s: Tensor(intrinsics.type_elem_type(T), 1),
     U, Vh: ^Tensor(T, 2),
 ) -> LinalgError {
-    assert_contiguous(s^) // gesdd writes it
+    assert_contiguous(s) // gesdd writes it
     m, n := A.shape[0], A.shape[1]
     k := builtin.min(m, n)
     assertf_bound(s.shape[0] == k, "svd: s must have length min(m, n); %v != %v", s.shape[0], k)
@@ -46,7 +46,7 @@ isvd :: proc(
         ob.blasint(n),
         ob.blasint(m),
         raw_data(A.data),
-        ob.blasint(leading_dimension(A^)),
+        ob.blasint(leading_dimension(A)),
         raw_data(s.data),
         u,
         ob.blasint(builtin.max(ldu, 1)),
@@ -75,7 +75,7 @@ svd :: proc(
     U = zeros(T, [2]int{m, m if full else k}, allocator)
     s = zeros(intrinsics.type_elem_type(T), [1]int{k}, allocator)
     Vh = zeros(T, [2]int{n if full else k, n}, allocator)
-    err = isvd(&a, &s, &U, &Vh)
+    err = isvd(a, s, &U, &Vh)
     return U, s, Vh, err
 }
 
@@ -91,6 +91,6 @@ svdvals :: proc(
     a := tensor_copy(A)
     defer tensor_destroy(&a)
     s := zeros(intrinsics.type_elem_type(T), [1]int{k}, allocator)
-    err := isvd(&a, &s, nil, nil)
+    err := isvd(a, s, nil, nil)
     return s, err
 }

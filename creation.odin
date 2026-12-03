@@ -1,6 +1,5 @@
 package omat
 
-import "base:intrinsics"
 import "core:math"
 import "core:math/rand"
 import "core:slice"
@@ -39,9 +38,9 @@ diag :: proc(v: Tensor($T, 1), allocator := context.allocator) -> Tensor(T, 2) {
 }
 
 // works on views too, e.g. zeroing a block
-fill :: proc(t: ^Tensor($T, $N), value: T) {
+fill :: proc(t: Tensor($T, $N), value: T) {
     value := value
-    assign(t^, broadcast(&value, t.shape))
+    assign(t, broadcast(&value, t.shape))
 }
 
 @(require_results)
@@ -119,7 +118,7 @@ random_normal :: proc(
 }
 
 // uniform in [0, 1) for real types and for both parts of complex ones
-fill_randu :: proc(t: ^Tensor($T, $N), generator := context.random_generator) {
+fill_randu :: proc(t: Tensor($T, $N), generator := context.random_generator) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -139,12 +138,12 @@ randu :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, N) {
     t := zeros(T, shape, allocator)
-    fill_randu(&t, generator)
+    fill_randu(t, generator)
     return t
 }
 
 // standard normal for real types and for both parts of complex ones
-fill_randn :: proc(t: ^Tensor($T, $N), generator := context.random_generator) {
+fill_randn :: proc(t: Tensor($T, $N), generator := context.random_generator) {
     l := plan_loop(t.shape, t.strides)
     step := loop_step(l, t.strides)
     for r in 0 ..< l.rows {
@@ -164,7 +163,7 @@ randn :: proc(
     allocator := context.allocator,
 ) -> Tensor(T, N) {
     t := zeros(T, shape, allocator)
-    fill_randn(&t, generator)
+    fill_randn(t, generator)
     return t
 }
 

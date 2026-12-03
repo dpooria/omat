@@ -209,7 +209,7 @@ special_quadrature_and_transforms :: proc(t: ^testing.T) {
     }
     w := om.simpson_weights(n, 1)
     defer om.tensor_destroy(&w)
-    om.imultiply(&w, jac)
+    om.imultiply(w, jac)
     gauss := om.zeros(f64, [1]int{n})
     defer om.tensor_destroy(&gauss)
     for x, i in r.data {

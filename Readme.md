@@ -23,7 +23,7 @@ main :: proc() {
     centered := om.subtract(samples, om.broadcast_to(means, samples.shape))
 
     covariance := om.einsum(2, "ni,nj->ij", centered, centered)
-    om.imultiply(&covariance, 1.0 / f64(samples.shape[0] - 1))
+    om.imultiply(covariance, 1.0 / f64(samples.shape[0] - 1))
 
     variance, components, err := om.eigh(covariance, first = 1, count = 1)
     assert(err == .None)
@@ -46,12 +46,12 @@ See the [examples directory](examples/) for more.
   or pass `allocator = ...` when a result needs a different lifetime.
 - **Views** are borrowed tensors with their own strides into another tensor's memory, which must
   outlive them: `view(t, lo, hi)`, `view_row`, `view_rows`, `view_axis`, `transpose_view`, `permute_view`,
-  `diagonal`, `broadcast_to`. They cost nothing, writes go through to the original, and every
-  operation accepts them. `tensor_copy` makes any view contiguous.
+  `diagonal`, `broadcast_to`. They cost nothing, writes go through to the original, and most
+  operations accept them. `tensor_copy` makes any view contiguous.
 - **Vectors are rows.** Eigenvectors come back as the rows of `V`, `solve` treats each row of `B`
   as a right-hand side. This is the layout LAPACK
   reads without copies, and each vector is contiguous.
-- **Names**: `f(x)` returns a new tensor, `if(&x)` works in place, `bf(..., &out)` writes into a
+- **Names**: `f(x)` returns a new tensor, `if(x)` works in place, `bf(..., out)` writes into a
   given buffer (`bdot`, `beinsum`, `bbraket`). `*_into` kernels write into any output view.
 - **Types pick the routine**: `f32`, `f64`, `complex64`, `complex128` go to the matching
   s/d/c/z BLAS and LAPACK functions (`openblas/generic.odin`).

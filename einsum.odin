@@ -100,7 +100,7 @@ einsum_loop :: proc(
     sizes: [128]int,
     A: Tensor($T, $NA),
     B: Tensor(T, $NB),
-    C: ^Tensor(T, $NC),
+    C: Tensor(T, $NC),
     alpha, beta: T,
     conj_a, conj_b: bool,
 ) {
@@ -125,7 +125,7 @@ einsum_loop :: proc(
     // C has stride 0 along the summed labels, so the loop adds every term into its element
     va := einsum_view(A, a, space, sizes, NA + NB)
     vb := einsum_view(B, b, space, sizes, NA + NB)
-    vc := einsum_view(C^, out, space, sizes, NA + NB)
+    vc := einsum_view(C, out, space, sizes, NA + NB)
     l := plan_loop(va.shape, vc.strides, va.strides, vb.strides)
     sc, sa, sb := loop_step(l, vc.strides), loop_step(l, va.strides), loop_step(l, vb.strides)
     for r in 0 ..< l.rows {
@@ -216,7 +216,7 @@ einsum_gemm :: proc(
     sizes: [128]int,
     A: Tensor($T, $NA),
     B: Tensor(T, $NB),
-    C: ^Tensor(T, $NC),
+    C: Tensor(T, $NC),
     alpha, beta: T,
     conj_a, conj_b: bool,
 ) {
@@ -243,7 +243,7 @@ einsum_gemm :: proc(
     batch, left := string(groups[0][:count[0]]), string(groups[1][:count[1]])
     right, sum := string(groups[2][:count[2]]), string(groups[3][:count[3]])
 
-    c, c_swapped := einsum_gemm_order(C^, out, batch, left, right)
+    c, c_swapped := einsum_gemm_order(C, out, batch, left, right)
     defer tensor_destroy(&c)
     if c_swapped {
         // C (batch, right, left) is C^T = B^T A^T per batch: swap the operands
@@ -273,7 +273,7 @@ einsum_gemm :: proc(
     when !config.BLAS_HAS_GEMM_BATCH {
         for i in 0 ..< nb {
             Ci := view_row(C3, i)
-            bdot_mm(view_row(A3, i), view_row(B3, i), &Ci, alpha, beta, ta, tb)
+            bdot_mm(view_row(A3, i), view_row(B3, i), Ci, alpha, beta, ta, tb)
         }
     } else {
         // one group of nb products of the same sizes
@@ -310,7 +310,7 @@ einsum_gemm :: proc(
     // c is a copy when C is not in gemm order
     if !c.borrowed {
         axes := einsum_axes(out, {batch, left, right}, NC)
-        assign(permute_view(C^, axes[:]), c)
+        assign(permute_view(C, axes[:]), c)
     }
 }
 
@@ -318,7 +318,7 @@ einsum_gemm :: proc(
 beinsum_one :: proc(
     spec: string,
     A: Tensor($T, $NA),
-    C: ^Tensor(T, $NC),
+    C: Tensor(T, $NC),
     alpha := 1.0,
     beta := 0.0,
 ) {
@@ -351,7 +351,7 @@ beinsum_two :: proc(
     spec: string,
     A: Tensor($T, $NA),
     B: Tensor(T, $NB),
-    C: ^Tensor(T, $NC),
+    C: Tensor(T, $NC),
     alpha := 1.0,
     beta := 0.0,
 ) {
@@ -385,7 +385,7 @@ einsum_one :: proc(
 ) -> Tensor(T, M) {
     a, _, out, _, _ := parse_einsum(spec)
     C := zeros(T, einsum_shape(out, einsum_sizes(a, "", out, A.shape, [0]int{}), M), allocator)
-    beinsum_one(spec, A, &C)
+    beinsum_one(spec, A, C)
     return C
 }
 
@@ -399,7 +399,7 @@ einsum_two :: proc(
 ) -> Tensor(T, M) {
     a, b, out, _, _ := parse_einsum(spec)
     C := zeros(T, einsum_shape(out, einsum_sizes(a, b, out, A.shape, B.shape), M), allocator)
-    beinsum_two(spec, A, B, &C)
+    beinsum_two(spec, A, B, C)
     return C
 }
 

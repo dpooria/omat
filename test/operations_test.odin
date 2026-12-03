@@ -60,7 +60,7 @@ ops_unary_on_all_layouts :: proc(t: ^testing.T) {
     // functions on (-1, 1) and above 1
     half := om.multiply(L.boxed, 0.5)
     defer om.tensor_destroy(&half)
-    om.isubtract(&half, 0.25) // in (0, 0.5)
+    om.isubtract(half, 0.25) // in (0, 0.5)
     r := om.asin(half)
     check_apply(f64, t, r, half, math.asin_f64, 1e-14)
     om.tensor_destroy(&r)
@@ -85,9 +85,9 @@ ops_unary_in_place_on_views :: proc(t: ^testing.T) {
     defer destroy_layouts(&L)
 
     // writes only the box, leaves the parent's margin alone
-    om.isqrt(&L.boxed)
-    om.iexp(&L.boxed)
-    om.ilog(&L.boxed)
+    om.isqrt(L.boxed)
+    om.iexp(L.boxed)
+    om.ilog(L.boxed)
     for i in 0 ..< 4 {
         for j in 0 ..< 5 {
             testing.expect(t, abs(om.atv(L.boxed, i, j) - math.sqrt(om.atv(A, i, j))) < 1e-5)
@@ -96,53 +96,53 @@ ops_unary_in_place_on_views :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(L.parent, 0, 0), 0)
     testing.expect_value(t, om.atv(L.parent, 5, 7), 0)
 
-    om.ineg(&L.transposed)
-    om.iabs(&L.transposed)
-    om.isin(&L.transposed)
-    om.iasin(&L.transposed)
+    om.ineg(L.transposed)
+    om.iabs(L.transposed)
+    om.isin(L.transposed)
+    om.iasin(L.transposed)
     testing.expect(t, om.allclose(L.transposed, A, rtol = 0, atol = 1e-5))
 
     // one by one: generic procedures cannot be stored as procedure values
     c := om.tensor_copy(A)
-    om.icos(&c)
+    om.icos(c)
     check_apply(f32, t, c, A, math.cos_f32, 1e-5)
     om.assign(c, A)
-    om.itan(&c)
+    om.itan(c)
     check_apply(f32, t, c, A, math.tan_f32, 1e-5)
     om.assign(c, A)
-    om.icosh(&c)
+    om.icosh(c)
     check_apply(f32, t, c, A, math.cosh, 1e-5)
     om.assign(c, A)
-    om.isinh(&c)
+    om.isinh(c)
     check_apply(f32, t, c, A, math.sinh, 1e-5)
     om.assign(c, A)
-    om.itanh(&c)
+    om.itanh(c)
     check_apply(f32, t, c, A, math.tanh, 1e-5)
     om.assign(c, A)
-    om.iatan(&c)
+    om.iatan(c)
     check_apply(f32, t, c, A, math.atan, 1e-5)
     om.assign(c, A)
-    om.iasinh(&c)
+    om.iasinh(c)
     check_apply(f32, t, c, A, math.asinh, 1e-5)
     om.assign(c, A)
-    om.ilog10(&c)
+    om.ilog10(c)
     check_apply(f32, t, c, A, math.log10_f32, 1e-5)
 
     B := om.multiply(A, f32(0.25)) // in (0.125, 0.375)
     defer om.tensor_destroy(&B)
     om.assign(c, B)
-    om.iacos(&c)
+    om.iacos(c)
     check_apply(f32, t, c, B, math.acos_f32, 1e-5)
 
     om.assign(c, B)
-    om.iatanh(&c)
+    om.iatanh(c)
     for x, i in c.data {
         testing.expect(t, abs(x - math.atanh(B.data[i])) < 1e-5)
     }
 
     om.assign(c, A)
-    om.iadd(&c, 1.0)
-    om.iacosh(&c)
+    om.iadd(c, 1.0)
+    om.iacosh(c)
     for x, i in c.data {
         testing.expect(t, abs(x - math.acosh(A.data[i] + 1)) < 1e-5)
     }
@@ -189,14 +189,14 @@ ops_complex_parts :: proc(t: ^testing.T) {
 
     defer om.tensor_destroy(&z)
     testing.expect_value(t, om.atv(z, 1, 2), complex(f32(8), f32(11)))
-    om.iconjugate(&L.boxed)
+    om.iconjugate(L.boxed)
     testing.expect_value(t, om.atv(L.boxed, 2, 3), conj(om.atv(Z, 2, 3)))
     testing.expect_value(t, om.atv(L.parent, 0, 0), 0)
 
     // conjugation is the identity on real tensors
     R := om.ones(f64, [1]int{3})
     defer om.tensor_destroy(&R)
-    om.iconjugate(&R)
+    om.iconjugate(R)
     testing.expect_value(t, R.data[1], 1.0)
     testing.expect_value(t, om.conjugate(2.5), 2.5)
 }
@@ -299,61 +299,61 @@ ops_binary_in_place :: proc(t: ^testing.T) {
             case .Add:
                 switch form {
                 case .Tensors:
-                    om.iadd(&L.boxed, B)
+                    om.iadd(L.boxed, B)
                     want = om.add(A, B)
                 case .Scalar:
-                    om.iadd(&L.boxed, alpha)
+                    om.iadd(L.boxed, alpha)
                     want = om.add(A, alpha)
                 case .Scalar_First:
-                    om.iadd(alpha, &L.boxed)
+                    om.iadd(alpha, L.boxed)
                     want = om.add(alpha, A)
                 }
             case .Subtract:
                 switch form {
                 case .Tensors:
-                    om.isubtract(&L.boxed, B)
+                    om.isubtract(L.boxed, B)
                     want = om.subtract(A, B)
                 case .Scalar:
-                    om.isubtract(&L.boxed, alpha)
+                    om.isubtract(L.boxed, alpha)
                     want = om.subtract(A, alpha)
                 case .Scalar_First:
-                    om.isubtract(alpha, &L.boxed)
+                    om.isubtract(alpha, L.boxed)
                     want = om.subtract(alpha, A)
                 }
             case .Multiply:
                 switch form {
                 case .Tensors:
-                    om.imultiply(&L.boxed, B)
+                    om.imultiply(L.boxed, B)
                     want = om.multiply(A, B)
                 case .Scalar:
-                    om.imultiply(&L.boxed, alpha)
+                    om.imultiply(L.boxed, alpha)
                     want = om.multiply(A, alpha)
                 case .Scalar_First:
-                    om.imultiply(alpha, &L.boxed)
+                    om.imultiply(alpha, L.boxed)
                     want = om.multiply(alpha, A)
                 }
             case .Divide:
                 switch form {
                 case .Tensors:
-                    om.idivide(&L.boxed, B)
+                    om.idivide(L.boxed, B)
                     want = om.divide(A, B)
                 case .Scalar:
-                    om.idivide(&L.boxed, alpha)
+                    om.idivide(L.boxed, alpha)
                     want = om.divide(A, alpha)
                 case .Scalar_First:
-                    om.idivide(alpha, &L.boxed)
+                    om.idivide(alpha, L.boxed)
                     want = om.divide(alpha, A)
                 }
             case .Pow:
                 switch form {
                 case .Tensors:
-                    om.ipow(&L.boxed, B)
+                    om.ipow(L.boxed, B)
                     want = om.pow(A, B)
                 case .Scalar:
-                    om.ipow(&L.boxed, alpha)
+                    om.ipow(L.boxed, alpha)
                     want = om.pow(A, alpha)
                 case .Scalar_First:
-                    om.ipow(alpha, &L.boxed)
+                    om.ipow(alpha, L.boxed)
                     want = om.pow(alpha, A)
                 }
             }
@@ -389,7 +389,7 @@ ops_integer_and_complex_types :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&I)
     J := om.multiply(I, 3)
     defer om.tensor_destroy(&J)
-    om.isubtract(&J, I)
+    om.isubtract(J, I)
     testing.expect_value(t, J.data[5], 12)
     K := om.divide(J, i32(4))
     defer om.tensor_destroy(&K)
@@ -404,11 +404,11 @@ ops_integer_and_complex_types :: proc(t: ^testing.T) {
     defer om.tensor_destroy(&Z)
     W := om.multiply(Z, Z)
     defer om.tensor_destroy(&W)
-    om.idivide(&W, Z)
+    om.idivide(W, Z)
     for x, i in W.data {
         testing.expect(t, abs(x - Z.data[i]) < 1e-5)
     }
-    om.iadd(&W, complex64(1i))
+    om.iadd(W, complex64(1i))
     testing.expect(t, abs(W.data[0] - Z.data[0] - 1i) < 1e-5)
 }
 

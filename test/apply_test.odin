@@ -18,7 +18,7 @@ apply_helpers_transform_each_element :: proc(t: ^testing.T) {
     input := om.ones(i32, [1]int{3})
     defer om.tensor_destroy(&input)
 
-    om.iapply(&input, double_inplace)
+    om.iapply(input, double_inplace)
     testing.expect_value(t, input.data[0], 2)
     testing.expect_value(t, input.data[2], 2)
 
@@ -33,7 +33,7 @@ apply_helpers_transform_each_element :: proc(t: ^testing.T) {
 @(test)
 math_wrappers_apply_to_each_element :: proc(t: ^testing.T) {
     twos := om.ones(f64, [1]int{2})
-    om.fill(&twos, 2.0)
+    om.fill(twos, 2.0)
     defer om.tensor_destroy(&twos)
 
     powers := om.apply_ctxless(twos, math.pow_f64, 3.0)
@@ -46,7 +46,7 @@ math_wrappers_apply_to_each_element :: proc(t: ^testing.T) {
     testing.expect_value(t, powers2.data[0], 8.0)
     testing.expect_value(t, powers2.data[1], 8.0)
     // inplace
-    om.iapply_ctxless(&twos, math.pow_f64, 3.0)
+    om.iapply_ctxless(twos, math.pow_f64, 3.0)
     testing.expect_value(t, twos.data[1], 8.0)
 
     zeros := om.zeros(f64, [1]int{2})

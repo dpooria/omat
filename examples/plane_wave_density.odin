@@ -21,7 +21,7 @@ main :: proc() {
     grid := om.zeros(complex128, [4]int{nb, 2, 2, 2})
     for band in 0 ..< nb {
         box := om.view_axis(grid, band)
-        om.scatter(&box, om.view_row(psi_g, band), index)
+        om.scatter(box, om.view_row(psi_g, band), index)
     }
 
     psi_r := om.invfft(grid, options = {.Batched}, norm = .Ortho)

@@ -67,7 +67,7 @@ view_boxes_and_assignment :: proc(t: ^testing.T) {
     testing.expect_value(t, om.atv(A, 2, 3), 1.0)
     testing.expect_value(t, om.atv(A, 2, 4), 14.0)
     corner := om.view(A, {0, 3}, {2, 5})
-    om.fill(&corner, -1)
+    om.fill(corner, -1)
     testing.expect_value(t, om.atv(A, 1, 4), -1.0)
     testing.expect_value(t, om.atv(A, 2, 4), 14.0)
 
@@ -95,7 +95,7 @@ view_blas_products :: proc(t: ^testing.T) {
     Av := om.view(A, {1, 2}, {4, 6}) // 3 x 4
     Bv := om.view(B, {0, 1}, {4, 3}) // 4 x 2
     Cv := om.view(C, {2, 3}, {5, 5}) // 3 x 2
-    om.bdot_mm(Av, Bv, &Cv, 1, 0)
+    om.bdot_mm(Av, Bv, Cv, 1, 0)
     a := om.tensor_copy(Av)
     defer om.tensor_destroy(&a)
     b := om.tensor_copy(Bv)
