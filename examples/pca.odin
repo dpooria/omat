@@ -15,8 +15,10 @@ main :: proc() {
     means := om.mean_axis(samples, 0)
     centered := om.subtract(samples, om.broadcast_to(means, samples.shape))
 
-    covariance := om.einsum(2, "ni,nj->ij", centered, centered)
-    om.imultiply(&covariance, 1.0 / f64(samples.shape[0] - 1))
+    covariance := om.imultiply(
+        om.einsum(2, "ni,nj->ij", centered, centered),
+        1.0 / f64(samples.shape[0] - 1),
+    )
 
     variance, components, err := om.eigh(covariance, first = 1, count = 1)
     assert(err == .None)
