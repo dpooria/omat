@@ -46,11 +46,10 @@ tensor_destroy :: proc(t: ^Tensor($T, $N)) {
     t^ = {}
 }
 
-when ODIN_VERSION >= "dev-2026-12" {
-    tensor_destroy_many :: proc(t: ..^Tensor($T, $N)) {
-        for t_ in t {
-            tensor_destroy(t_)
-        }
+@(disabled = (ODIN_VERSION < "dev-2026-12"))
+tensor_destroy_many :: proc(t: ..^Tensor($T, $N)) {
+    for t_ in t {
+        tensor_destroy(t_)
     }
 }
 
